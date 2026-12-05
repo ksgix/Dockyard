@@ -1,54 +1,47 @@
 import Foundation
 import Combine
 
+/// The cards that sit next to the apps, in the order of the reference design.
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case spotify, weather, claude, github, ticktick, reminders, servers, system
-    case clock, pomodoro, notes, clipboard, downloads, trash
+    case clock, weather, folder, habits, nowplaying, github, reminders, screentime
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .spotify: "Spotify"
+        case .clock: "Clock"
         case .weather: "Weather"
-        case .claude: "Claude Usage"
+        case .folder: "App Folder"
+        case .habits: "TickTick Habits"
+        case .nowplaying: "Now Playing"
         case .github: "GitHub"
-        case .ticktick: "TickTick"
         case .reminders: "Reminders"
-        case .servers: "Servers"
-        case .system: "System Monitor"
-        case .clock: "Clock & Calendar"
-        case .pomodoro: "Focus Timer"
-        case .notes: "Quick Note"
-        case .clipboard: "Clipboard History"
-        case .downloads: "Downloads"
-        case .trash: "Trash"
+        case .screentime: "Screen Time"
         }
     }
 
     var symbol: String {
         switch self {
-        case .spotify: "music.note"
+        case .clock: "clock"
         case .weather: "cloud.sun.fill"
-        case .claude: "sparkle"
-        case .github: "arrow.triangle.pull"
-        case .ticktick: "checkmark.circle.fill"
+        case .folder: "square.grid.2x2"
+        case .habits: "circle.dashed"
+        case .nowplaying: "play.circle"
+        case .github: "square.grid.3x3.fill"
         case .reminders: "checklist"
-        case .servers: "server.rack"
-        case .system: "cpu"
-        case .clock: "calendar"
-        case .pomodoro: "timer"
-        case .notes: "note.text"
-        case .clipboard: "doc.on.clipboard"
-        case .downloads: "arrow.down.circle"
-        case .trash: "trash"
+        case .screentime: "hourglass"
         }
     }
 
-    var defaultEnabled: Bool {
+    /// Card width as a multiple of the card height.
+    var aspect: Double {
         switch self {
-        case .pomodoro, .notes, .clipboard: false
-        default: true
+        case .clock: 1.3
+        case .weather: 2.05
+        case .folder, .habits, .screentime: 1
+        case .nowplaying: 2.2
+        case .github: 1.9
+        case .reminders: 1.6
         }
     }
 }
@@ -59,17 +52,10 @@ struct WidgetEntry: Codable, Equatable, Identifiable {
     var id: String { kind.rawValue }
 }
 
-struct ServerTarget: Codable, Equatable, Identifiable, Hashable {
-    var id = UUID()
-    var name: String
-    /// http(s)://… for an HTTP check, or tcp://host:port for a TCP port check.
-    var url: String
-}
-
 struct DockConfig: Codable, Equatable {
     var pinnedApps: [String] = DockConfig.defaultPinned
-    var widgets: [WidgetEntry] = WidgetKind.allCases.map { WidgetEntry(kind: $0, enabled: $0.defaultEnabled) }
-    var iconSize: Double = 48
+    var widgets: [WidgetEntry] = WidgetKind.allCases.map { WidgetEntry(kind: $0, enabled: true) }
+    var iconSize: Double = 52
     var autohide = false
     var showRunningApps = true
     var hideSystemDock = false
@@ -79,11 +65,17 @@ struct DockConfig: Codable, Equatable {
     var weatherLon: Double?
     var useFahrenheit = false
 
-    var servers: [ServerTarget] = []
-    var claudeBlockTokenLimit = 0
+    /// Public contribution graph to show when no GitHub token is saved.
+    var githubUser = ""
     var tickTickClientID = ""
-    var pomodoroMinutes = 25
-    var breakMinutes = 5
+    /// Bundle IDs in the app folder card (the first four show on the card).
+    var folderApps = ["com.apple.finder", "com.apple.Music", "com.apple.Photos", "com.apple.mail",
+                      "com.apple.FaceTime", "com.apple.Maps", "com.apple.AddressBook", "com.apple.TV"]
+    /// Daily screen time goal in hours: the ring is full when you reach it.
+    var screenTimeGoalHours = 4.0
+
+    /// Cards are this much taller than app icons.
+    var cardHeight: Double { (iconSize * 1.7).rounded() }
 
     static let defaultPinned = [
         "com.apple.finder",
@@ -109,8 +101,13 @@ struct DockConfig: Codable, Equatable {
 
         for (k, v) in saved { base[k] = v }
         if var widgets = base["widgets"] as? [[String: Any]] {
-            widgets.removeAll { WidgetKind(rawValue: $0["kind"] as? String ?? "") == nil }
-            base["widgets"] = widgets
+            // Configs from before the card bar list other widgets: start over with the new set.
+            if !widgets.contains(where: { $0["kind"] as? String == WidgetKind.nowplaying.rawValue }) {
+                base["widgets"] = defaultData.isEmpty ? nil : (try? JSONSerialization.jsonObject(with: defaultData) as? [String: Any])?["widgets"]
+            } else {
+                widgets.removeAll { WidgetKind(rawValue: $0["kind"] as? String ?? "") == nil }
+                base["widgets"] = widgets
+            }
         }
 
         guard

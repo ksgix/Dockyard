@@ -7,7 +7,9 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Dockyard",
-            path: "Sources/Dockyard"
+            path: "Sources/Dockyard",
+            // The widgets from before the card bar, kept on disk but no longer built.
+            exclude: ["Widgets", "Dock/WidgetTile.swift"]
         ),
         // Prototype: an app whose icon in Apple's real Dock is a live widget.
         .executableTarget(

@@ -5,7 +5,8 @@
 #   dock-tweaks.sh backup        save the original Dock prefs (done automatically)
 #   dock-tweaks.sh spacers       add a small spacer after the 2nd app and a wide one before the 5th
 #   dock-tweaks.sh slot <index|end> [n]  n wide spacers in a row: room for a Dock Overlay widget
-#   dock-tweaks.sh widgets [w]   original Dock + 4 equal slots (clock, now playing, weather, system), w icons wide
+#   dock-tweaks.sh widgets [n]   original Dock + "| widget block of n spacers |" after the apps (default 19)
+#   dock-tweaks.sh remove <App> …  unpin apps by name
 #   dock-tweaks.sh nomag         turn magnification off (the overlay can't follow it smoothly)
 #   dock-tweaks.sh hidden        hidden-app icons go translucent, no recents, no launch bounce
 #   dock-tweaks.sh fast          instant auto-hide with no delay
@@ -71,14 +72,47 @@ case "${1:-}" in
     rm -f "$tmp"
     apply "$n-wide widget slot at position $idx" ;;
   widgets)
-    # The full Dock Overlay layout: start from the original Dock, then four equal slots
-    # (clock, now playing, weather, system) of <width> icons each, default 3.
-    # Inserted from the right so earlier indexes stay valid.
-    w="${2:-3}"
+    # Dock Overlay's layout: the original Dock, then after the last app a small spacer (drawn
+    # as a separator line) and one block of <n> spacers for the widgets to fill. The default 19
+    # fits six widgets 3 icons wide plus a 1-icon folder, then another small spacer to close it.
+    n="${2:-19}"
     defaults import $D "$BACKUP"
-    for at in end 9 5 2; do NO_APPLY=1 bash "$0" slot "$at" "$w" >/dev/null; done
+    tmp="$(mktemp -t dock).plist"
+    defaults export $D "$tmp"
+    end=$(/usr/libexec/PlistBuddy -c "Print :persistent-apps" "$tmp" | grep -c '^    Dict {')
+    /usr/libexec/PlistBuddy -c "Add :persistent-apps:$end dict" -c "Add :persistent-apps:$end:tile-type string small-spacer-tile" \
+      -c "Add :persistent-apps:$end:tile-data dict" "$tmp" >/dev/null
+    defaults import $D "$tmp"
+    rm -f "$tmp"
+    NO_APPLY=1 bash "$0" slot end "$n" >/dev/null
+    # Closing separator: running apps that aren't pinned appear right after the last pinned item.
+    tmp="$(mktemp -t dock).plist"
+    defaults export $D "$tmp"
+    end=$(/usr/libexec/PlistBuddy -c "Print :persistent-apps" "$tmp" | grep -c '^    Dict {')
+    /usr/libexec/PlistBuddy -c "Add :persistent-apps:$end dict" -c "Add :persistent-apps:$end:tile-type string small-spacer-tile" \
+      -c "Add :persistent-apps:$end:tile-data dict" "$tmp" >/dev/null
+    defaults import $D "$tmp"
+    rm -f "$tmp"
     defaults write $D magnification -bool false
-    apply "4 widget slots, $w icons wide each" ;;
+    apply "widget block of $n icons after the apps, between separators" ;;
+  remove)
+    # Unpin apps by name, e.g.: remove FaceTime Maps "App Store"
+    shift
+    tmp="$(mktemp -t dock).plist"
+    defaults export $D "$tmp"
+    count=$(/usr/libexec/PlistBuddy -c "Print :persistent-apps" "$tmp" | grep -c '^    Dict {')
+    for (( i = count - 1; i >= 0; i-- )); do
+      url=$(/usr/libexec/PlistBuddy -c "Print :persistent-apps:$i:tile-data:file-data:_CFURLString" "$tmp" 2>/dev/null || true)
+      for name in "$@"; do
+        if [[ "$url" == *"/${name// /%20}.app/"* ]]; then
+          /usr/libexec/PlistBuddy -c "Delete :persistent-apps:$i" "$tmp"
+          break
+        fi
+      done
+    done
+    defaults import $D "$tmp"
+    rm -f "$tmp"
+    apply "unpinned $*" ;;
   nomag)
     defaults write $D magnification -bool false
     apply "magnification off" ;;
@@ -118,5 +152,5 @@ case "${1:-}" in
     defaults import $D "$BACKUP"
     apply "restored original Dock" ;;
   *)
-    sed -n '2,18p' "$0"; exit 1 ;;
+    sed -n '2,19p' "$0"; exit 1 ;;
 esac

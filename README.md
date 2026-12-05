@@ -1,29 +1,25 @@
 # Dockyard
 
-A native macOS dock replacement with live widgets, built in Swift and SwiftUI.
+A native macOS dock replacement with live widget cards, built in Swift and SwiftUI.
 
-Pinned and running apps sit on the left and widgets on the right. Click any widget for a detailed popover.
+One dark rounded bar: your apps on the left, a thin separator, then tall rounded cards. Hover a card for a mini window with more detail; click it to keep the mini window open.
 
-## Widgets
+## Cards
 
-| Widget | What it shows | Setup |
+| Card | What it shows | Setup |
 |---|---|---|
-| Spotify | Current track, artwork, play/pause/skip, progress | None (macOS asks once to allow control) |
-| Weather | Current conditions + 6-day forecast (Open-Meteo) | Settings → Weather → pick a city |
-| Claude Usage | Tokens in the current 5-hour block, today, last 7 days, by model. Read from Claude Code's local logs in `~/.claude/projects` | Optional block budget in Settings → General |
-| GitHub | Review requests, your open PRs, assigned issues, notifications, contribution graph | Settings → Accounts: paste a token or "Use GitHub CLI Login" |
-| TickTick | Today/overdue tasks; complete or add tasks | Settings → Accounts: register an app at developer.ticktick.com with redirect `http://localhost:8723/callback`, then Connect |
-| Reminders | Incomplete reminders; complete or add | Grant access when asked |
-| Servers | HTTP status + latency, or `tcp://host:port` reachability, checked every minute | Settings → Servers |
-| System | CPU, memory, disk, battery | None |
-| Clock & Calendar | Time, date, month view | None |
-| Focus Timer | Pomodoro with notifications | Off by default |
-| Quick Note | Scratchpad | Off by default |
-| Clipboard History | Last 30 copied texts, kept in memory only; skips password-manager items | Off by default |
-| Downloads | Recent downloads; click to open, drag out | None |
-| Trash | Click to open, drop files to trash, right-click to empty | None |
+| Clock | Time and date; the mini window has a month calendar | None |
+| Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days; full forecast in the mini window (Open-Meteo) | Settings → Weather, or leave it on your time zone's city |
+| App folder | Four apps in a 2×2 grid, click one to open it; the mini window shows the whole folder | Settings → Widgets → App folder |
+| TickTick Habits | A ring with the share of today's habits done; check habits off in the mini window | Settings → Accounts → TickTick |
+| Now Playing | Artwork, title, artist, progress, round back / play / forward buttons | None. Follows Spotify or Apple Music; macOS asks once to allow control |
+| GitHub | Contributions today, streak, heatmap; unread notifications with a token | Settings → Accounts: a username (public graph) or a token |
+| Reminders | Count due today or overdue, the next two; tick them off on the card | Grant access when asked |
+| Screen Time | A ring of today's active time against a daily goal; top apps in the mini window | Settings → Widgets → Screen time. Counted by Dockyard while it runs: macOS has no public Screen Time API |
 
-Turn widgets on or off and reorder them in Settings → Widgets.
+**Like Dock items.** Drag apps and cards to rearrange them. Drag one off the bar and let go to remove it ("Remove" shows while you're far enough). Right-click the bar → Add Widget brings a card back. Right-click a card for Refresh, its settings, or Remove from Dock. Turn cards on or off and reorder them in Settings → Widgets too.
+
+The size slider in Settings → General sets the app icons; cards are 1.7× as tall. If everything won't fit across the screen, the bar scales itself down.
 
 ## Build & run
 
@@ -129,15 +125,31 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 ./scripts/vm.sh run 'cp -R "files/Clock Tile.app" ~/Applications/ && open ~/Applications/"Clock Tile.app"'
 ```
 
-**Wide widgets in the real Dock** (`Sources/DockOverlay`). Dock icons are always square, so this one cheats. `dock-tweaks.sh slot` reserves room with a run of spacer tiles. Dock Overlay finds each run of 2 or more spacers through the Dock's accessibility tree, and floats a widget exactly over it, the same height and baseline as the icons. Widgets fill the slots left to right. The default order is clock, now playing, weather, then CPU/memory. Click a widget to open its app (Calendar, the player, or Activity Monitor); right-click it for a menu. **Now playing** reads Spotify or Apple Music through AppleScript, because macOS 15.4+ blocks other apps from the system Now Playing info. It shows artwork, a progress bar and play/pause/next buttons; long titles scroll. **Weather** comes from Open-Meteo (free, no key). It shows the city from the time zone, unless you set one with `defaults write app.dockyard.tile.overlay city "Berlin"` (add `fahrenheit -bool true` for °F). Every widget is as wide as its slot, so equal slots give equal widgets. `slot <index> <n>` places single slots by hand. The first time, macOS asks to let Terminal (or Dock Overlay) control the player.
+**Widgets in the real Dock** (`Sources/DockOverlay`, prototype). Dockyard's card bar replaced this approach: Apple's Dock keeps every item icon-sized, and the floating widgets can't be dragged or removed like Dock items. The card models started here and now live in `Sources/Dockyard/Cards`. Dock icons are always square, so this one cheats. `dock-tweaks.sh widgets` adds a block of spacer tiles after your apps, with a small spacer on each side. Dock Overlay finds the block through the Dock's accessibility tree and floats the widgets over it, at the same height and baseline as the icons. It draws a separator line over each small spacer, so the widgets sit in a section of their own: `apps | widgets | running apps · Downloads · Trash`.
+
+| Widget | Shows | Data |
+|---|---|---|
+| `nowplaying` | track, artwork, progress, play/pause/next; long titles scroll | Spotify or Apple Music through AppleScript, because macOS 15.4+ blocks other apps from the system Now Playing info |
+| `weather` | a live sky: the sun turns, clouds drift, rain and snow fall, storms flash, stars at night | Open-Meteo, free and keyless. City from the time zone, or `defaults write app.dockyard.tile.overlay city "Berlin"`; `fahrenheit -bool true` for °F |
+| `github` | contributions today plus a heatmap; unread notifications with a token | Dockyard's GitHub token from the Keychain, or a public graph via `… githubUser <login>` |
+| `ticktick` | today's habits as rings; check them off in the mini window | TickTick Open API with Dockyard's TickTick sign-in |
+| `folder` | four apps in one icon-sized slot; click one to open it, and the mini window has the rest | `… folder -array com.apple.finder com.apple.Music …` |
+| `reminders` | due today and overdue; tick them off in the mini window | EventKit. macOS asks for Reminders access |
+| `screentime` | today's active time and top apps | Counted by Dock Overlay itself: frontmost app while you're active, saved per day. macOS has no public Screen Time API |
+
+**Mini windows.** Hover over a widget and a mini window opens above it, and closes again when the mouse leaves. A click pins it until you click somewhere else. Right-click a widget for Refresh and Quit.
 
 ```bash
+./scripts/build-tiles.sh
 ./scripts/vm.sh push lab/dock-tweaks.sh && ./scripts/vm.sh push "build/tiles/Dock Overlay.app"
-./scripts/vm.sh run 'bash files/dock-tweaks.sh widgets 3'   # original Dock + 4 equal slots, 3 icons wide, no magnification
+./scripts/vm.sh run 'bash files/dock-tweaks.sh widgets 19'   # original Dock + "| 19-icon widget block |", no magnification
+./scripts/vm.sh run 'bash files/dock-tweaks.sh remove Music Photos Mail FaceTime Maps Contacts TV'   # they live in the folder now
 ./scripts/vm.sh run 'nohup "files/Dock Overlay.app/Contents/MacOS/DockOverlay" >/dev/null 2>&1 &'
 ```
 
-It needs Accessibility permission. Started from the agent, Terminal's permission covers it; opened from Finder, it needs its own. Pass `--debug` to outline every Dock item. Change the widget order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying system clock`. Known limits: it lags magnification (hence `nomag`), and it supports only a Dock at the bottom of the screen.
+Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. Add `:<icons>` to change a width, e.g. `weather:2`; folders default to 1 and the rest to 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width. Changes apply live. To preview a sky, run `defaults write app.dockyard.tile.overlay weatherDemo rain` (`clear`, `partly`, `cloudy`, `fog`, `snow`, `storm`, or add `-night`), and `defaults delete … weatherDemo` to go back. The older `clock` and `system` widgets still work.
+
+It needs Accessibility permission. Started from the agent, Terminal's permission covers it; opened from Finder, it needs its own. Pass `--debug` to outline every Dock item, or `--log` to log hover and mini-window events to stderr. Known limits: it lags magnification (hence `nomag`), and it supports only a Dock at the bottom of the screen.
 
 To screenshot the VM from the Mac, run `./scripts/vm.sh run 'screencapture -x files/shot.png'`. Terminal in the VM needs Screen Recording permission for this.
 
@@ -146,18 +158,19 @@ To screenshot the VM from the Mac, run `./scripts/vm.sh run 'screencapture -x fi
 ```
 Sources/Dockyard/
   App/        entry point, menu bar item
-  Config/     JSON config (~/Library/Application Support/Dockyard), Keychain, system Dock toggle
-  Dock/       panel window, app icons, widget tile chrome
-  Widgets/    one file per widget (store + compact view + popover)
+  Config/     JSON config (~/Library/Application Support/Dockyard), Keychain, TickTick sign-in, system Dock toggle
+  Dock/       panel window, app icons, the bar, card tiles, drag and drop, mini windows
+  Cards/      one file per card: data model + mini window (Cards.swift has the card faces)
   Settings/   settings window
+  Widgets/    the widgets from before the card bar; kept on disk, excluded from the build
 Sources/DockTile/  live Dock-icon tiles (clock, CPU)
-Sources/DockOverlay/  wide widgets floated over spacer slots in the real Dock
+Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in the real Dock
 lab/               Dock Lab scripts for the VM
 scripts/           build, reset and VM helpers
 ```
 
-### Adding a widget
+### Adding a card
 
-1. Add a case to `WidgetKind` in `Config/ConfigStore.swift` (title, symbol, default).
-2. Create `Widgets/YourWidget.swift` with a view wrapped in `WidgetTile(title:) { compact } detail: { popover }`.
-3. Add it to the `switch` in `WidgetView` (`Dock/DockView.swift`).
+1. Add a case to `WidgetKind` in `Config/ConfigStore.swift` (title, symbol, `aspect` = width ÷ height).
+2. Put its model and mini window (`DetailCard { … }`) in `Cards/YourCard.swift`; let `Cards` own and tick the model.
+3. Draw the card face in `Cards/Cards.swift` and add it to the switches in `CardFace` and `CardDetail`.

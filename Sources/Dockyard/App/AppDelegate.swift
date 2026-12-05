@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = ConfigStore.shared
+        Cards.shared.start()
         dock = DockController()
         dock.show()
         setupStatusItem()
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         ConfigStore.shared.saveNow()
+        Cards.shared.screenTime.save()
         if ConfigStore.shared.config.hideSystemDock {
             SystemDock.restore()
         }

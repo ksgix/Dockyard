@@ -8,11 +8,15 @@ final class DockPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Tracks UI state shared across the dock (e.g. whether a popover is open, so autohide waits).
+/// Tracks UI state shared across the dock (a mini window is open or an item is being
+/// dragged), so autohide waits.
 @MainActor
 final class DockUIState: ObservableObject {
     static let shared = DockUIState()
-    @Published var openPopovers = 0
+    @Published var popoverOpen = false
+    @Published var dragging = false
+    /// Below 1 when the bar at full size would be wider than the screen.
+    @Published var fitScale: Double = 1
 }
 
 @MainActor
@@ -44,9 +48,11 @@ final class DockController {
         let root = DockRootView { [weak self] size in
             Task { @MainActor in self?.contentSizeChanged(size) }
         }
-        let host = NSHostingView(rootView: root)
+        let host = FirstClickHost(rootView: root)
         host.sizingOptions = []
         panel.contentView = host
+        DockDrag.shared.panel = panel
+        CardPopover.shared.dockPanel = panel
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -61,6 +67,7 @@ final class DockController {
         ConfigStore.shared.$config
             .map(\.autohide)
             .removeDuplicates()
+            .dropFirst()   // only real changes: an animation at launch would fight the first sizing
             .sink { [weak self] _ in
                 Task { @MainActor in
                     self?.isHidden = false
@@ -96,7 +103,21 @@ final class DockController {
     private func contentSizeChanged(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != contentSize else { return }
         contentSize = size
+        fitToScreen()
         layout(animated: false)
+        CardPopover.shared.position()
+    }
+
+    /// Shrinks everything (or grows it back) so the bar fits the screen width. Sizes scale
+    /// linearly, so one step usually lands; the 2% dead band stops it from wobbling.
+    private func fitToScreen() {
+        guard let sf = screen?.frame, !DockUIState.shared.dragging else { return }
+        let state = DockUIState.shared
+        let room = sf.width - 16
+        let wanted = min(1, state.fitScale * room / contentSize.width)
+        if abs(wanted - state.fitScale) > 0.02, contentSize.width > room || state.fitScale < 1 {
+            state.fitScale = (wanted * 100).rounded(.down) / 100
+        }
     }
 
     private func targetFrame() -> NSRect {
@@ -109,16 +130,13 @@ final class DockController {
     private func layout(animated: Bool) {
         let frame = targetFrame()
         panel.ignoresMouseEvents = isHidden
-        if animated {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.18
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().setFrame(frame, display: true)
-                panel.animator().alphaValue = isHidden ? 0 : 1
-            }
-        } else {
-            panel.setFrame(frame, display: true)
-            panel.alphaValue = isHidden ? 0 : 1
+        // Always go through the animator: a zero-length change replaces one still running,
+        // where a plain setFrame would be undone when that animation finishes.
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = animated ? 0.18 : 0
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(frame, display: true)
+            panel.animator().alphaValue = isHidden ? 0 : 1
         }
     }
 
@@ -140,7 +158,7 @@ final class DockController {
             }
         } else {
             let inside = panel.frame.insetBy(dx: -8, dy: -8).contains(mouse)
-                || DockUIState.shared.openPopovers > 0
+                || DockUIState.shared.popoverOpen || DockUIState.shared.dragging
             if inside {
                 lastInside = Date()
             } else if Date().timeIntervalSince(lastInside) > 0.7 {

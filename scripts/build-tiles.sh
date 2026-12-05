@@ -37,4 +37,6 @@ PLIST
 make_tile clock "Clock Tile"
 make_tile cpu "CPU Tile"
 # Not a tile: an accessory app (no Dock icon) that floats wide widgets over spacer slots.
-make_tile overlay "Dock Overlay" DockOverlay "  <key>LSUIElement</key><true/>"
+make_tile overlay "Dock Overlay" DockOverlay "  <key>LSUIElement</key><true/>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Shows reminders due today in the Dock.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Shows what Spotify or Music is playing.</string>"

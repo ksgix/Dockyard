@@ -4,7 +4,7 @@ import ServiceManagement
 import UniformTypeIdentifiers
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, apps, widgets, accounts, weather, servers
+    case general, apps, widgets, accounts, weather
     var id: String { rawValue }
 }
 
@@ -44,7 +44,6 @@ struct SettingsView: View {
             WidgetsSettings().tabItem { Label("Widgets", systemImage: "square.stack.3d.up") }.tag(SettingsTab.widgets)
             AccountsSettings().tabItem { Label("Accounts", systemImage: "person.crop.circle") }.tag(SettingsTab.accounts)
             WeatherSettings().tabItem { Label("Weather", systemImage: "cloud.sun") }.tag(SettingsTab.weather)
-            ServersSettings().tabItem { Label("Servers", systemImage: "server.rack") }.tag(SettingsTab.servers)
         }
         .padding()
         .frame(minWidth: 620, minHeight: 480)
@@ -68,12 +67,13 @@ private struct GeneralSettings: View {
                 }
             }
             Section("Dock") {
-                LabeledContent("Icon size") {
+                LabeledContent("Size") {
                     HStack {
                         Slider(value: $store.config.iconSize, in: 32...80, step: 2)
                         Text("\(Int(store.config.iconSize)) pt").monospacedDigit().frame(width: 44)
                     }
                 }
+                Text("App icons are this size; cards are \(Int(store.config.cardHeight)) pt tall.").font(.caption).foregroundStyle(.secondary)
                 Toggle("Automatically hide and show the dock", isOn: $store.config.autohide)
                 Toggle("Show running apps that aren't pinned", isOn: $store.config.showRunningApps)
             }
@@ -118,22 +118,6 @@ private struct GeneralSettings: View {
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
             }
 
-            Section("Claude usage") {
-                LabeledContent("5-hour block budget") {
-                    HStack {
-                        TextField("0 = off", value: $store.config.claudeBlockTokenLimit, format: .number)
-                            .frame(width: 140)
-                        Text("tokens").foregroundStyle(.secondary)
-                    }
-                }
-                Text("Optional. Set this to the token count where you usually hit your plan limit, and the widget will show a progress ring.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("Focus timer") {
-                Stepper("Focus: \(store.config.pomodoroMinutes) min", value: $store.config.pomodoroMinutes, in: 5...120, step: 5)
-                Stepper("Break: \(store.config.breakMinutes) min", value: $store.config.breakMinutes, in: 1...60)
-            }
         }
         .formStyle(.grouped)
     }
@@ -192,16 +176,58 @@ private struct WidgetsSettings: View {
     @ObservedObject private var store = ConfigStore.shared
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("Turn widgets on or off and drag to reorder them in the dock.")
-                .font(.callout).foregroundStyle(.secondary)
-            List {
-                ForEach($store.config.widgets) { $w in
-                    Toggle(isOn: $w.enabled) {
-                        Label(w.kind.title, systemImage: w.kind.symbol)
+        Form {
+            Section {
+                List {
+                    ForEach($store.config.widgets) { $w in
+                        Toggle(isOn: $w.enabled) {
+                            Label(w.kind.title, systemImage: w.kind.symbol)
+                        }
+                    }
+                    .onMove { store.config.widgets.move(fromOffsets: $0, toOffset: $1) }
+                }
+                .frame(minHeight: 230)
+            } header: {
+                Text("Cards")
+            } footer: {
+                Text("Drag to reorder. In the dock you can also drag cards around, drag one off the bar to remove it, and right-click the bar to add it back.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("App folder") {
+                ForEach(store.config.folderApps, id: \.self) { id in
+                    HStack {
+                        if let icon = Apps.icon(id) { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
+                        Text(Apps.name(id))
+                        Spacer()
+                        Button { store.config.folderApps.removeAll { $0 == id } } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
-                .onMove { store.config.widgets.move(fromOffsets: $0, toOffset: $1) }
+                Button("Add App…", action: addFolderApp)
+                Text("The first four show on the card; the mini window shows them all.").font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Screen time") {
+                Stepper("Daily goal: \(store.config.screenTimeGoalHours.formatted()) h", value: $store.config.screenTimeGoalHours, in: 0.5...16, step: 0.5)
+                Text("The ring fills up as you near the goal. Dockyard counts time in the app you're using while it runs.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func addFolderApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            if let id = Bundle(url: url)?.bundleIdentifier, !store.config.folderApps.contains(id) {
+                store.config.folderApps.append(id)
             }
         }
     }
@@ -211,8 +237,9 @@ private struct WidgetsSettings: View {
 
 private struct AccountsSettings: View {
     @ObservedObject private var store = ConfigStore.shared
-    @ObservedObject private var tick = TickTickStore.shared
-    @ObservedObject private var gh = GitHubStore.shared
+    @ObservedObject private var tick = TickTickAuth.shared
+    @ObservedObject private var gh = Cards.shared.github
+    @State private var hasGitHubToken = Keychain.get(.github) != nil
     @State private var githubToken = ""
     @State private var githubMessage: String?
     @State private var tickSecret = Keychain.get(.tickTickSecret) ?? ""
@@ -221,14 +248,19 @@ private struct AccountsSettings: View {
     var body: some View {
         Form {
             Section("GitHub") {
-                if gh.hasToken {
+                TextField("Username", text: $store.config.githubUser, prompt: Text("ksgix"))
+                    .onSubmit { gh.refresh() }
+                Text("Without a token the card shows this user's public contributions.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if hasGitHubToken {
                     LabeledContent("Status") {
                         HStack {
-                            Text(gh.login.map { "Connected as @\($0)" } ?? "Token saved")
+                            Text(gh.login.isEmpty ? "Token saved" : "Connected as @\(gh.login)")
                             Spacer()
                             Button("Remove") {
                                 Keychain.set(nil, for: .github)
-                                gh.hasToken = false
+                                hasGitHubToken = false
+                                gh.refresh()
                             }
                         }
                     }
@@ -238,25 +270,27 @@ private struct AccountsSettings: View {
                     Button("Save Token") {
                         Keychain.set(githubToken, for: .github)
                         githubToken = ""
+                        hasGitHubToken = Keychain.get(.github) != nil
                         gh.refresh()
                     }
                     .disabled(githubToken.isEmpty)
                     Button("Use GitHub CLI Login") {
-                        if let t = GitHubStore.tokenFromGHCLI() {
+                        if let t = GitHub.tokenFromGHCLI() {
                             Keychain.set(t, for: .github)
                             githubMessage = "Imported token from gh."
+                            hasGitHubToken = true
                             gh.refresh()
                         } else {
                             githubMessage = "Couldn't read a token. Run `gh auth login` first."
                         }
                     }
                     Button("Create Token…") {
-                        Links.open("https://github.com/settings/tokens/new?scopes=repo,notifications,read:user&description=Dockyard")
+                        Links.open("https://github.com/settings/tokens/new?scopes=notifications,read:user&description=Dockyard")
                     }
                     .buttonStyle(.link)
                 }
                 if let githubMessage { Text(githubMessage).font(.caption).foregroundStyle(.secondary) }
-                Text("Needs the repo, notifications and read:user scopes. Stored in your Keychain.")
+                Text("Optional: adds private contributions and unread notifications. Needs the notifications and read:user scopes. Stored in your Keychain.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -280,15 +314,14 @@ private struct AccountsSettings: View {
                     Button("Register an App…") { Links.open("https://developer.ticktick.com/manage") }
                         .buttonStyle(.link)
                 }
-                Text("Register an app at developer.ticktick.com with the redirect URL \(TickTickStore.redirectURI), then paste its Client ID and Secret here.")
+                Text("Register an app at developer.ticktick.com with the redirect URL \(TickTickAuth.redirectURI), then paste its Client ID and Secret here.")
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 DisclosureGroup("Or paste an access token") {
                     HStack {
                         SecureField("Access token", text: $tickToken)
                         Button("Save") {
-                            Keychain.set(tickToken, for: .ticktick)
+                            tick.saveToken(tickToken)
                             tickToken = ""
-                            tick.refresh()
                         }
                         .disabled(tickToken.isEmpty)
                     }
@@ -296,8 +329,8 @@ private struct AccountsSettings: View {
                 if let e = tick.error { Text(e).font(.caption).foregroundStyle(.red) }
             }
 
-            Section("Spotify & Reminders") {
-                Text("Spotify works automatically. macOS asks once for permission to control it. Reminders asks for access the first time the widget loads.")
+            Section("Now Playing & Reminders") {
+                Text("Now Playing follows Spotify or Apple Music; macOS asks once for permission to control them. Reminders asks for access the first time the card loads.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -310,13 +343,13 @@ private struct AccountsSettings: View {
 private struct WeatherSettings: View {
     @ObservedObject private var store = ConfigStore.shared
     @State private var query = ""
-    @State private var results: [WeatherStore.Place] = []
+    @State private var results: [Weather.Place] = []
     @State private var searching = false
 
     var body: some View {
         Form {
             Section("Location") {
-                LabeledContent("Current", value: store.config.weatherCity.isEmpty ? "Not set" : store.config.weatherCity)
+                LabeledContent("Current", value: store.config.weatherCity.isEmpty ? "Your time zone's city" : store.config.weatherCity)
                 HStack {
                     TextField("Search for a city", text: $query).onSubmit(search)
                     Button("Search", action: search).disabled(query.isEmpty || searching)
@@ -328,7 +361,7 @@ private struct WeatherSettings: View {
                         store.config.weatherLon = place.longitude
                         results = []
                         query = ""
-                        WeatherStore.shared.refresh()
+                        Cards.shared.weather.refresh()
                     } label: {
                         Text(place.label).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
@@ -340,7 +373,7 @@ private struct WeatherSettings: View {
                     Text("Celsius").tag(false)
                     Text("Fahrenheit").tag(true)
                 }
-                .onChange(of: store.config.useFahrenheit) { _, _ in WeatherStore.shared.refresh() }
+                .onChange(of: store.config.useFahrenheit) { _, _ in Cards.shared.weather.refresh() }
             }
             Text("Weather data from Open-Meteo.com.").font(.caption).foregroundStyle(.secondary)
         }
@@ -350,41 +383,8 @@ private struct WeatherSettings: View {
     private func search() {
         searching = true
         Task {
-            results = await WeatherStore.search(query)
+            results = await Weather.search(query)
             searching = false
-        }
-    }
-}
-
-// MARK: - Servers
-
-private struct ServersSettings: View {
-    @ObservedObject private var store = ConfigStore.shared
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text("Checked every minute. Use an http(s):// URL for an HTTP check, or tcp://host:port to see whether a port is open (SSH, databases…).")
-                .font(.callout).foregroundStyle(.secondary)
-            List {
-                ForEach($store.config.servers) { $s in
-                    HStack {
-                        TextField("Name", text: $s.name).frame(width: 140)
-                        TextField("https://example.com/health", text: $s.url)
-                        Button {
-                            store.config.servers.removeAll { $0.id == s.id }
-                        } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                .onMove { store.config.servers.move(fromOffsets: $0, toOffset: $1) }
-            }
-            HStack {
-                Button("Add Server") {
-                    store.config.servers.append(ServerTarget(name: "", url: ""))
-                }
-                Spacer()
-                Button("Check Now") { ServerStore.shared.checkAll() }
-            }
         }
     }
 }
