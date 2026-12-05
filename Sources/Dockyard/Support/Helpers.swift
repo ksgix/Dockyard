@@ -1,6 +1,25 @@
 import AppKit
 import SwiftUI
 
+/// Sandbox mode: a separate build ("Dockyard Sandbox.app", its own bundle ID) that keeps
+/// all data in its own folder, never touches the macOS Dock, Keychain or login items,
+/// and disables destructive actions such as emptying the Trash.
+enum Sandbox {
+    static let isOn: Bool =
+        (Bundle.main.object(forInfoDictionaryKey: "DockyardSandbox") as? Bool) == true
+        || ProcessInfo.processInfo.environment["DOCKYARD_SANDBOX"] == "1"
+        || CommandLine.arguments.contains("--sandbox")
+
+    static let dataDirectory: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent(isOn ? "Dockyard-Sandbox" : "Dockyard", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    static let disabledNote = "Disabled in Sandbox mode."
+}
+
 enum Fmt {
     static func tokens(_ n: Int) -> String {
         let d = Double(n)
@@ -50,6 +69,41 @@ enum AppleScript {
             ))
         }
         return .success(result.stringValue ?? "")
+    }
+
+    private static let queue = DispatchQueue(label: "dockyard.osascript")
+
+    /// Runs a script via osascript on a background queue, so a pending macOS
+    /// permission prompt (or a slow app) can never freeze the dock.
+    static func runInBackground(_ source: String) async -> Result<String, Failure> {
+        await withCheckedContinuation { cont in
+            queue.async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                p.arguments = ["-e", source]
+                let out = Pipe(), err = Pipe()
+                p.standardOutput = out
+                p.standardError = err
+                do { try p.run() } catch {
+                    cont.resume(returning: .failure(Failure(code: -1, message: error.localizedDescription)))
+                    return
+                }
+                let outData = out.fileHandleForReading.readDataToEndOfFile()
+                let errData = err.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                let stdout = String(data: outData, encoding: .utf8) ?? ""
+                if p.terminationStatus == 0 {
+                    // osascript adds a trailing newline.
+                    cont.resume(returning: .success(stdout.hasSuffix("\n") ? String(stdout.dropLast()) : stdout))
+                } else {
+                    let msg = String(data: errData, encoding: .utf8) ?? ""
+                    // Errors look like "...: execution error: Not authorized ... (-1743)"
+                    let code = msg.range(of: #"\((-?\d+)\)\s*$"#, options: .regularExpression)
+                        .flatMap { Int(msg[$0].trimmingCharacters(in: CharacterSet(charactersIn: "() \n"))) } ?? -1
+                    cont.resume(returning: .failure(Failure(code: code, message: msg)))
+                }
+            }
+        }
     }
 }
 

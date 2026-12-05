@@ -134,12 +134,7 @@ final class ConfigStore: ObservableObject {
     }
     let isFirstLaunch: Bool
 
-    static let directory: URL = {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Dockyard", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }()
+    static var directory: URL { Sandbox.dataDirectory }
 
     private let fileURL = ConfigStore.directory.appendingPathComponent("config.json")
     private var saveWork: DispatchWorkItem?

@@ -324,6 +324,7 @@ struct DownloadsWidget: View {
                             try? FileManager.default.trashItem(at: f.url, resultingItemURL: nil)
                             d.refresh()
                         }
+                        .disabled(Sandbox.isOn)
                     }
                 }
             }
@@ -350,6 +351,7 @@ struct TrashWidget: View {
                 .animation(.spring(response: 0.25), value: targeted)
         }
         .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+            guard !Sandbox.isOn else { return false }
             for p in providers {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
                     guard let url else { return }
@@ -360,7 +362,7 @@ struct TrashWidget: View {
         }
         .contextMenu {
             Button("Open Trash") { openTrash() }
-            Button("Empty Trash…") { emptyTrash() }
+            Button("Empty Trash…") { emptyTrash() }.disabled(Sandbox.isOn)
         }
     }
 
@@ -378,7 +380,7 @@ struct TrashWidget: View {
         alert.alertStyle = .warning
         NSApp.activate()
         if alert.runModal() == .alertFirstButtonReturn {
-            _ = AppleScript.run("tell application \"Finder\" to empty trash")
+            Task { _ = await AppleScript.runInBackground("tell application \"Finder\" to empty trash") }
         }
     }
 }

@@ -61,6 +61,12 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            if Sandbox.isOn {
+                Section {
+                    Label("Sandbox mode: settings and tokens stay in ~/Library/Application Support/Dockyard-Sandbox. Dockyard won't touch the macOS Dock, your Keychain or login items here. Run scripts/reset.sh to wipe it.", systemImage: "shippingbox")
+                        .font(.callout)
+                }
+            }
             Section("Dock") {
                 LabeledContent("Icon size") {
                     HStack {
@@ -81,7 +87,9 @@ private struct GeneralSettings: View {
                         systemDockHidden = SystemDock.isHidden
                     }
                 ))
-                Text("Dockyard sets the macOS Dock to auto-hide with a very long delay, then restores your previous setting when you quit. If Dockyard ever crashes, use “Restore macOS Dock” in its menu bar icon, or run: defaults delete com.apple.dock autohide-delay; killall Dock")
+                .disabled(Sandbox.isOn)
+                if Sandbox.isOn { Text(Sandbox.disabledNote).font(.caption).foregroundStyle(.orange) }
+                Text("Dockyard first saves a backup of your Dock settings. It then sets the macOS Dock to auto-hide with a very long delay, and puts your setting back when you quit. If Dockyard ever crashes, use “Restore macOS Dock” in its menu bar icon, or run scripts/reset.sh --restore-dock.")
                     .font(.caption).foregroundStyle(.secondary)
                 if systemDockHidden && !store.config.hideSystemDock {
                     Button("Restore macOS Dock now") {
@@ -106,6 +114,7 @@ private struct GeneralSettings: View {
                         launchAtLogin = SMAppService.mainApp.status == .enabled
                     }
                 ))
+                .disabled(Sandbox.isOn)
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
             }
 

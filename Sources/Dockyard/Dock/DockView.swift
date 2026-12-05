@@ -39,6 +39,15 @@ struct DockBar: View {
         let widgets = store.config.widgets.filter(\.enabled)
 
         HStack(alignment: .center, spacing: 6) {
+            if Sandbox.isOn {
+                Text("SANDBOX")
+                    .font(.system(size: 9, weight: .heavy))
+                    .rotationEffect(.degrees(-90))
+                    .fixedSize()
+                    .frame(width: 14)
+                    .foregroundStyle(.orange)
+                    .help("Dockyard Sandbox: isolated data, no system changes")
+            }
             ForEach(pinned) { AppIconView(app: $0, pinned: true) }
 
             if !extraRunning.isEmpty {

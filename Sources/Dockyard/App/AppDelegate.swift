@@ -37,14 +37,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Dockyard")
+        statusItem.button?.image = NSImage(
+            systemSymbolName: Sandbox.isOn ? "shippingbox" : "dock.rectangle",
+            accessibilityDescription: Sandbox.isOn ? "Dockyard Sandbox" : "Dockyard"
+        )
 
         let menu = NSMenu()
         menu.addItem(item("Settings…", #selector(openSettings), ","))
         menu.addItem(item("Toggle Dock Visibility", #selector(toggleDock), "d"))
         menu.addItem(.separator())
-        menu.addItem(item("Restore macOS Dock", #selector(restoreSystemDock), ""))
-        menu.addItem(.separator())
+        if !Sandbox.isOn {
+            menu.addItem(item("Restore macOS Dock", #selector(restoreSystemDock), ""))
+            menu.addItem(.separator())
+        }
         menu.addItem(item("Quit Dockyard", #selector(quit), "q"))
         statusItem.menu = menu
     }

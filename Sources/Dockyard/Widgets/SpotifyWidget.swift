@@ -34,6 +34,8 @@ final class SpotifyStore: ObservableObject {
         poll()
     }
 
+    private var polling = false
+
     func poll() {
         isRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
         // Never "tell" Spotify unless it's already running, or AppleScript would launch it.
@@ -50,7 +52,17 @@ final class SpotifyStore: ObservableObject {
             return s & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & (artwork url of t) & linefeed & (player position as string) & linefeed & ((duration of t) as string)
         end tell
         """
-        switch AppleScript.run(script) {
+        guard !polling else { return }
+        polling = true
+        Task {
+            let result = await AppleScript.runInBackground(script)
+            polling = false
+            apply(result)
+        }
+    }
+
+    private func apply(_ result: Result<String, AppleScript.Failure>) {
+        switch result {
         case .failure(let f):
             permissionDenied = f.code == -1743
         case .success(let out):
@@ -85,8 +97,11 @@ final class SpotifyStore: ObservableObject {
 
     private func command(_ cmd: String) {
         guard isRunning else { return }
-        _ = AppleScript.run("tell application \"Spotify\" to \(cmd)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.poll() }
+        Task {
+            _ = await AppleScript.runInBackground("tell application \"Spotify\" to \(cmd)")
+            try? await Task.sleep(for: .milliseconds(150))
+            poll()
+        }
     }
 
     func playPause() { command("playpause") }
