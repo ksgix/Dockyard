@@ -32,6 +32,8 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 
 **Arranging cards.** Drag apps and cards to rearrange them. To remove one, drag it off the bar and let go once "Remove" shows. To bring a card back, right-click the bar and choose Add Widget. Right-click a card for Refresh, its settings or Remove from Dock. You can also switch cards on or off and reorder them in Settings → Widgets.
 
+Missing a widget you'd use? Anyone is welcome to add one: see [Contributing](#contributing).
+
 The size slider in Settings → General sets the size of the app icons, and cards are 1.7 times as tall.
 
 ## Requirements
@@ -151,6 +153,7 @@ scripts/              build, reset and VM helpers
 1. Add a case to `WidgetKind` in `Config/ConfigStore.swift`, with its title, symbol and `aspect` (width ÷ height).
 2. Put its model and mini window (`DetailCard { … }`) in `Cards/YourCard.swift`, and have `Cards` own and tick the model.
 3. Draw the card face in `Cards/Cards.swift`, and add it to the switches in `CardFace` and `CardDetail`.
+4. Give it some made-up data in `Support/Demo.swift`, so `--demo` and the screenshots show it too.
 
 ## Dock Lab: experiments with Apple's real Dock, in a VM
 
@@ -221,6 +224,12 @@ Dock icons are always square, so this prototype cheats:
 Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. To change a widget's width, add `:<icons>`, for example `weather:2`. Folders are 1 icon wide by default and the rest are 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width.
 
 Dock Overlay needs the Accessibility permission. It falls behind while the Dock magnifies, and only supports a Dock at the bottom of the screen.
+
+## Contributing
+
+Everyone is welcome to add new widgets. A calendar, a pomodoro timer, system stats, a crypto price, your own team's dashboard: if it's useful at a glance, it belongs in the bar. [Adding a card](#adding-a-card) shows the four steps, and the existing cards in `Sources/Dockyard/Cards` are small examples to copy from.
+
+Open a pull request with your card, or an issue if you have an idea but not the code. Bug fixes and improvements to the existing cards are just as welcome.
 
 ## License
 
