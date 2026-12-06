@@ -32,7 +32,7 @@ final class Cards: ObservableObject {
         if store.isEnabled(.github) { github.tick() }
         if store.isEnabled(.habits) { habits.tick() }
         if store.isEnabled(.reminders) { reminders.tick() }
-        if store.isEnabled(.screentime) { screenTime.tick() }
+        if store.isEnabled(.screentime) { screenTime.tick(); Battery.shared.tick() }
     }
 
     /// Re-fetches everything, e.g. after a setting changed.

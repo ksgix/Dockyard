@@ -24,18 +24,63 @@ final class NowPlaying: ObservableObject {
     @Published var error: String?
     private var trackKey = ""
     private var busy = false
+    private var pollAgain = false
     private var lastPoll = Date.distantPast
+    private var observer: NSObjectProtocol?
 
     var progress: Double { duration > 0 ? min(1, position / duration) : 0 }
 
-    /// Called every second: polls every 3 s and advances the progress bar in between.
+    init() {
+        // Spotify announces every play, pause, skip and new track to the whole system,
+        // whoever caused it (this card, its own window, media keys, a phone via Connect).
+        // Reacting to that is instant; the AppleScript poll is only a fallback.
+        observer = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
+        ) { [weak self] note in
+            let info = SpotifyState(note.userInfo ?? [:])
+            MainActor.assumeIsolated { self?.handle(info) }
+        }
+    }
+
+    /// The fields Spotify puts in its notification.
+    struct SpotifyState: Sendable {
+        let state: String, name: String, artist: String, trackID: String
+        let duration: Double, position: Double?
+        init(_ u: [AnyHashable: Any]) {
+            state = u["Player State"] as? String ?? ""
+            name = u["Name"] as? String ?? ""
+            artist = u["Artist"] as? String ?? ""
+            trackID = u["Track ID"] as? String ?? ""
+            duration = (u["Duration"] as? NSNumber)?.doubleValue ?? 0
+            position = (u["Playback Position"] as? NSNumber)?.doubleValue
+        }
+    }
+
+    private func handle(_ s: SpotifyState) {
+        error = nil
+        running = true
+        lastPoll = Date()   // the regular poll can wait
+        guard s.state != "Stopped" else {
+            playing = false; title = ""; artist = ""; artwork = nil; trackKey = ""
+            return
+        }
+        playing = s.state == "Playing"
+        if !s.name.isEmpty { title = s.name }
+        artist = s.artist
+        if s.duration > 0 { duration = s.duration / 1000 }   // milliseconds
+        if let p = s.position { position = p }
+        // A new track: the cover's address only comes from AppleScript, so ask now.
+        if !s.trackID.isEmpty, s.trackID != trackKey { poll() }
+    }
+
+    /// Called every second: advances the progress bar, and polls every 5 s as a fallback.
     func tick() {
-        if playing { position += 1 }
-        if Date().timeIntervalSince(lastPoll) >= 3 { poll() }
+        if playing { position = min(position + 1, duration > 0 ? duration : .infinity) }
+        if Date().timeIntervalSince(lastPoll) >= 5 { poll() }
     }
 
     func poll() {
-        guard !busy else { return }
+        guard !busy else { pollAgain = true; return }
         lastPoll = Date()
         // Never launch Spotify just to ask what's playing.
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty else {
@@ -46,6 +91,7 @@ final class NowPlaying: ObservableObject {
         Task {
             let out = await Self.osascript(Self.query)
             busy = false
+            defer { if pollAgain { pollAgain = false; poll() } }
             switch out {
             case .failure(let message):
                 error = message.contains("-1743") ? "Allow Automation for Spotify" : nil
@@ -97,13 +143,18 @@ final class NowPlaying: ObservableObject {
 
     /// Play/pause, or open Spotify and start playing if it isn't running.
     func playPause() {
-        if running { send("playpause") } else { send("play") }
+        if running {
+            playing.toggle()   // show it now; Spotify's notification confirms it
+            send("playpause")
+        } else {
+            send("play")
+        }
     }
 
     func send(_ command: String) {
+        if command == "next track" || command == "previous track" { position = 0 }
         Task {
             _ = await Self.osascript("tell application \"Spotify\" to \(command)")
-            try? await Task.sleep(for: .milliseconds(300))
             poll()
         }
     }

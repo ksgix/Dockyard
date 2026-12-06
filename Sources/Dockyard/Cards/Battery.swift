@@ -48,11 +48,51 @@ final class Battery: ObservableObject {
             charging = d[kIOPSIsChargingKey] as? Bool ?? false
             pluggedIn = d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
             full = (d[kIOPSIsChargedKey] as? Bool ?? false) || (pluggedIn && !charging && current >= max)
-            let minutes = (charging ? d[kIOPSTimeToFullChargeKey] : d[kIOPSTimeToEmptyKey]) as? Int ?? -1
-            minutesLeft = minutes > 0 && minutes < 60 * 24 ? minutes : nil
+            lastRead = Date()
+            let valid = { (m: Int?) -> Int? in m.flatMap { $0 > 0 && $0 < 60 * 24 ? $0 : nil } }
+            // 1. macOS's estimate ("Calculating…" for a while after unplugging).
+            // 2. The battery's own running average, which is usually ready sooner.
+            // 3. Dockyard's forecast from how fast the level has been falling.
+            minutesLeft = valid((charging ? d[kIOPSTimeToFullChargeKey] : d[kIOPSTimeToEmptyKey]) as? Int)
+                ?? valid(Self.registryMinutes(charging ? ["AvgTimeToFull"] : ["AvgTimeToEmpty", "TimeRemaining"]))
+                ?? (charging || pluggedIn ? nil : forecast())
             return
         }
         present = false
+    }
+
+    private var lastRead = Date.distantPast
+    /// Level samples while on battery, for the forecast.
+    private var samples: [(date: Date, level: Double)] = []
+
+    /// Called every second with the cards; re-reads often while there's no estimate yet.
+    func tick() {
+        guard present else { return }
+        if pluggedIn { samples.removeAll() } else if samples.last.map({ Date().timeIntervalSince($0.date) >= 60 }) ?? true {
+            samples.append((Date(), level))
+            samples.removeAll { Date().timeIntervalSince($0.date) > 30 * 60 }   // the last half hour
+        }
+        if Date().timeIntervalSince(lastRead) >= (minutesLeft == nil ? 15 : 60) { read() }
+    }
+
+    /// Minutes to empty at the rate the level fell over the last few minutes.
+    private func forecast() -> Int? {
+        guard let first = samples.first, let last = samples.last else { return nil }
+        let minutes = last.date.timeIntervalSince(first.date) / 60
+        let drop = first.level - last.level
+        guard minutes >= 3, drop > 0 else { return nil }
+        return Int((last.level / (drop / minutes)).rounded())
+    }
+
+    private static func registryMinutes(_ keys: [String]) -> Int? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        for key in keys {
+            if let v = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Int,
+               v > 0, v < 65535 { return v }   // 65535 means "don't know"
+        }
+        return nil
     }
 
     /// Battery wear and cycles, from the registry (cheap, read on demand).
