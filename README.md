@@ -2,6 +2,8 @@
 
 A native macOS Dock replacement, built in Swift and SwiftUI. One dark rounded bar holds your apps and a row of live widget cards: weather, music, habits, reminders, GitHub, screen time and battery.
 
+![Dockyard: the bar at the bottom of the screen, with the weather, habits, reminders, music, GitHub and battery mini windows open above it](docs/screenshot.png)
+
 It behaves like the Dock you already know. You can drag items to rearrange them, drag them off to remove them, and right-click for menus. Running apps get a dot. Maximised and tiled windows stop at the top of the bar.
 
 ## Features
@@ -15,6 +17,8 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 - **Light on resources.** Data comes from system notifications wherever possible instead of polling, and animations pause when nothing is on screen.
 
 ## Cards
+
+![The bar: pinned apps, then the weather, Now Playing, habits, reminders, GitHub, screen time and battery, and app folder cards](docs/bar.png)
 
 | Card | What it shows | Setup |
 |---|---|---|
@@ -112,6 +116,7 @@ Run the app binary with these flags to render or fake things while working on it
 
 | Flag | Does |
 |---|---|
+| `--demo` | Fills every card with made-up data and changes nothing on your Mac: it saves no settings, leaves Apple's Dock alone and reads none of your accounts. The screenshots above come from it |
 | `--snapshot out.png` | Renders the bar to a PNG after 4 seconds |
 | `--open-card <kind> [--card-snapshot out.png]` | Opens a card's mini window, pinned (`weather`, `nowplaying`, `habits`, `reminders`, `github`, `folder`, `screentime`) |
 | `--sky-snapshot out.png` | Renders every weather sky to one sheet |
@@ -120,6 +125,8 @@ Run the app binary with these flags to render or fake things while working on it
 | `--fake-volume-change` | Shows the volume meter without changing the volume |
 | `--set-icon <bundle id> <image or .app>` | Sets a custom icon, then quits |
 | `--ticktick-check` | Prints the HTTP status of the TickTick calls (never the token) |
+
+To remake the screenshots, run `--demo` with `--snapshot`, or with `--open-card` and `--card-snapshot`, for each card.
 
 To log what window limiting does, run `defaults write app.dockyard.Dockyard debugWindowLimiter -bool true`. The log goes to `windowlimiter.log` in the data folder.
 
@@ -214,3 +221,7 @@ Dock icons are always square, so this prototype cheats:
 Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. To change a widget's width, add `:<icons>`, for example `weather:2`. Folders are 1 icon wide by default and the rest are 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width.
 
 Dock Overlay needs the Accessibility permission. It falls behind while the Dock magnifies, and only supports a Dock at the bottom of the screen.
+
+## License
+
+[MIT](LICENSE)

@@ -61,6 +61,7 @@ final class Battery: ObservableObject {
                let pct = Double(CommandLine.arguments[i + 1]) {
                 level = pct / 100; pluggedIn = false; charging = false; full = false; minutesLeft = Int(pct * 4)
             }
+            if Demo.isOn { present = true; level = 0.82; pluggedIn = false; charging = false; full = false; minutesLeft = 6 * 60 + 12 }
             return
         }
         present = false
@@ -107,6 +108,7 @@ final class Battery: ObservableObject {
     }
 
     static func health() -> Health {
+        if Demo.isOn { return Health(percent: 96, cycles: 112) }
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         guard service != 0 else { return Health() }
         defer { IOObjectRelease(service) }

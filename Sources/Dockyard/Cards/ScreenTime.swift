@@ -59,6 +59,7 @@ final class ScreenTime: ObservableObject {
     }
 
     func save() {
+        guard !Demo.isOn else { return }
         lastSave = Date()
         if let data = try? JSONEncoder().encode(seconds) { try? data.write(to: Self.url(day), options: .atomic) }
     }

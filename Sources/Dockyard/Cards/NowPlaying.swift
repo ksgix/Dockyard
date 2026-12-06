@@ -38,7 +38,7 @@ final class NowPlaying: ObservableObject {
             forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
         ) { [weak self] note in
             let info = SpotifyState(note.userInfo ?? [:])
-            MainActor.assumeIsolated { self?.handle(info) }
+            MainActor.assumeIsolated { if !Demo.isOn { self?.handle(info) } }
         }
     }
 
@@ -80,6 +80,7 @@ final class NowPlaying: ObservableObject {
     }
 
     func poll() {
+        guard !Demo.isOn else { return }
         guard !busy else { pollAgain = true; return }
         lastPoll = Date()
         // Never launch Spotify just to ask what's playing.

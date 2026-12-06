@@ -67,10 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Cards.shared.start()
         dock = DockController()
         dock.show()
-        WindowLimiter.shared.start()
-        setupStatusItem()
+        if !Demo.isOn { WindowLimiter.shared.start() }
+        if !Demo.isOn { setupStatusItem() }
 
-        if config.config.hideSystemDock {
+        if config.config.hideSystemDock && !Demo.isOn {
             SystemDock.hide()
         }
         if config.isFirstLaunch {
@@ -103,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard !Demo.isOn else { return }
         ConfigStore.shared.saveNow()
         Cards.shared.screenTime.save()
         if ConfigStore.shared.config.hideSystemDock {

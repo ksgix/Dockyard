@@ -52,6 +52,7 @@ final class Habits: ObservableObject {
     func value(_ habit: Habit, on date: Date) -> Double { history[habit.id]?[Self.stamp(date)] ?? 0 }
 
     func refresh() {
+        guard !Demo.isOn else { return }
         lastFetch = Date()
         guard let token = Keychain.get(.ticktick) else { error = "Connect TickTick"; habits = []; return }
         Task {
@@ -84,6 +85,14 @@ final class Habits: ObservableObject {
                 lastFetch = Date().addingTimeInterval(-5 * 60 + min(30, 4 * Double(failures)))
             }
         }
+    }
+
+    /// Sample habits and check-ins for `--demo`.
+    func loadDemo(_ habits: [Habit], history: [String: [Int: Double]]) {
+        self.habits = habits
+        self.history = history
+        error = nil
+        rebuildGraph()
     }
 
     private func rebuildGraph() {

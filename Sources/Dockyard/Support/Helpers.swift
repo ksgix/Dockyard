@@ -20,6 +20,12 @@ enum Sandbox {
     static let disabledNote = "Disabled in Sandbox mode."
 }
 
+/// `--demo`: made-up data in every card, for screenshots. Reads nothing personal, saves
+/// nothing, and leaves Apple's Dock and other windows alone (see Support/Demo.swift).
+enum Demo {
+    static let isOn = CommandLine.arguments.contains("--demo")
+}
+
 enum Fmt {
     static func tokens(_ n: Int) -> String {
         let d = Double(n)

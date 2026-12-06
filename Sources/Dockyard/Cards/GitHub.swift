@@ -28,6 +28,7 @@ final class GitHub: ObservableObject {
     }
 
     func refresh() {
+        guard !Demo.isOn else { return }
         lastFetch = Date()
         Task {
             do {

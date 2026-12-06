@@ -19,6 +19,7 @@ final class Cards: ObservableObject {
 
     func start() {
         guard timer == nil else { return }
+        if Demo.isOn { Demo.fill(); return }
         tick()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             Task { @MainActor in Cards.shared.tick() }
@@ -37,6 +38,7 @@ final class Cards: ObservableObject {
 
     /// Re-fetches everything, e.g. after a setting changed.
     func refresh(_ kind: WidgetKind? = nil) {
+        guard !Demo.isOn else { return }
         if kind == nil || kind == .weather { weather.refresh() }
         if kind == nil || kind == .github { github.refresh() }
         if kind == nil || kind == .habits { habits.refresh() }

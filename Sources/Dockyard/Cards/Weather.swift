@@ -95,6 +95,7 @@ final class Weather: ObservableObject {
     }
 
     func refresh() {
+        guard !Demo.isOn else { return }
         lastFetch = Date()
         let c = ConfigStore.shared.config
         let wanted = c.weatherCity.isEmpty

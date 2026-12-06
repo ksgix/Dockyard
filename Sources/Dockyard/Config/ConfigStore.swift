@@ -146,7 +146,10 @@ final class ConfigStore: ObservableObject {
     private var saveWork: DispatchWorkItem?
 
     private init() {
-        if let data = try? Data(contentsOf: fileURL) {
+        if Demo.isOn {
+            config = Demo.config
+            isFirstLaunch = false
+        } else if let data = try? Data(contentsOf: fileURL) {
             config = DockConfig.load(from: data)
             isFirstLaunch = false
         } else {
@@ -166,6 +169,7 @@ final class ConfigStore: ObservableObject {
     }
 
     func saveNow() {
+        guard !Demo.isOn else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(config) else { return }

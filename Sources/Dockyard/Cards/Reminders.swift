@@ -26,6 +26,7 @@ final class RemindersStore: ObservableObject {
     }
 
     func refresh() {
+        guard !Demo.isOn else { return }
         lastFetch = Date()
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if status == .notDetermined, !asked {
@@ -63,6 +64,7 @@ final class RemindersStore: ObservableObject {
 
     func loadMonth(_ month: Date) {
         shownMonth = month
+        guard !Demo.isOn else { return }
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
               let range = Calendar.current.dateInterval(of: .month, for: month) else { byDay = [:]; return }
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: range.start, ending: range.end, calendars: nil)
