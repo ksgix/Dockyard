@@ -17,6 +17,12 @@ final class DockUIState: ObservableObject {
     @Published var dragging = false
     /// Below 1 when the bar at full size would be wider than the screen.
     @Published var fitScale: Double = 1
+    /// The bar is auto-hidden, or the screens are asleep or locked.
+    @Published var barHidden = false
+    @Published var screensAway = CGDisplayIsAsleep(CGMainDisplayID()) != 0   // already asleep at launch
+    /// The pointer is on the bar, or a mini window is open.
+    @Published var pointerNear = false
+    var animationsPaused: Bool { barHidden || screensAway }
 }
 
 @MainActor
@@ -58,6 +64,21 @@ final class DockController {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.layout(animated: false) }
+        }
+
+        // Stop animating while nobody can see the bar.
+        let ws = NSWorkspace.shared.notificationCenter
+        for (name, away) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false),
+                             (NSWorkspace.sessionDidResignActiveNotification, true), (NSWorkspace.sessionDidBecomeActiveNotification, false)] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { _ in
+                Task { @MainActor in DockUIState.shared.screensAway = away }
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
+            Task { @MainActor in DockUIState.shared.screensAway = true }
+        }
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
+            Task { @MainActor in DockUIState.shared.screensAway = false }
         }
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -130,6 +151,7 @@ final class DockController {
     private func layout(animated: Bool) {
         let frame = targetFrame()
         panel.ignoresMouseEvents = isHidden
+        if DockUIState.shared.barHidden != isHidden { DockUIState.shared.barHidden = isHidden }
         // Always go through the animator: a zero-length change replaces one still running,
         // where a plain setFrame would be undone when that animation finishes.
         NSAnimationContext.runAnimationGroup { ctx in
@@ -140,7 +162,14 @@ final class DockController {
         }
     }
 
+    private func tickPointer() {
+        let state = DockUIState.shared
+        let near = !isHidden && (panel.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) || state.popoverOpen || state.dragging)
+        if near != state.pointerNear { state.pointerNear = near }
+    }
+
     private func tickAutohide() {
+        tickPointer()
         guard !manuallyHidden else { return }
         guard ConfigStore.shared.config.autohide else {
             if isHidden { isHidden = false; layout(animated: true) }

@@ -196,9 +196,22 @@ struct SkyScene: View {
     let isDay: Bool
     /// Where the sun or moon sits, as a fraction of the width.
     var sunX: CGFloat = 0.17
+    /// Frames per second. Drawing the sky is most of Dockyard's CPU, so the bar runs it
+    /// smoothly only while the pointer is on it (see `cardsLively`).
+    var fps: Double = 20
+    @Environment(\.cardAnimationsPaused) private var paused
+
+    /// Rate for the card while you're not pointing at the bar: enough to see rain fall
+    /// and clouds drift, at a fraction of the cost. Precipitation needs more frames.
+    static func idleFPS(_ sky: Sky) -> Double {
+        switch sky {
+        case .drizzle, .rain, .snow, .storm: 6
+        default: 2
+        }
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+        TimelineView(FrameSchedule(fps: fps, paused: paused)) { ctx in
             Canvas { g, size in
                 draw(&g, size, ctx.date.timeIntervalSinceReferenceDate)
             }

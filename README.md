@@ -162,7 +162,6 @@ Sources/Dockyard/
   Dock/       panel window, app icons, the bar, card tiles, drag and drop, mini windows
   Cards/      one file per card: data model + mini window (Cards.swift has the card faces)
   Settings/   settings window
-  Widgets/    the widgets from before the card bar; kept on disk, excluded from the build
 Sources/DockTile/  live Dock-icon tiles (clock, CPU)
 Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in the real Dock
 lab/               Dock Lab scripts for the VM

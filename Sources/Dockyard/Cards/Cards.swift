@@ -126,6 +126,7 @@ struct ClockDetail: View {
 struct WeatherCard: View {
     @ObservedObject var w: Weather
     let h: CGFloat
+    @Environment(\.cardsLively) private var lively
 
     var body: some View {
         HStack(spacing: 0) {
@@ -155,7 +156,7 @@ struct WeatherCard: View {
     private var today: some View {
         ZStack(alignment: .bottomLeading) {
             // The sky fades into the card, so rain, sun or stars play behind today's number.
-            SkyScene(sky: w.sky, isDay: w.isDay, sunX: 0.74)
+            SkyScene(sky: w.sky, isDay: w.isDay, sunX: 0.74, fps: lively ? 20 : SkyScene.idleFPS(w.sky))
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
                                      startPoint: .leading, endPoint: .trailing))
                 .opacity(0.9)

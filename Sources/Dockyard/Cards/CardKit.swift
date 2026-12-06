@@ -4,6 +4,49 @@ import SwiftUI
 
 // MARK: - Look
 
+/// Frames at a fixed rate from a plain timer. `.animation(minimumInterval:)` still wakes
+/// the app on every screen refresh, which cost ~6% CPU for a 5 fps sky; this wakes only
+/// when a frame is due. Paused, it draws once and stops.
+struct FrameSchedule: TimelineSchedule {
+    let fps: Double
+    let paused: Bool
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        if paused { return AnyIterator([start].makeIterator()) }
+        let step = 1 / max(1, fps)
+        var next = start
+        return AnyIterator {
+            defer { next += step }
+            return next
+        }
+    }
+}
+
+private struct AnimationsPausedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True while nobody can see the bar (hidden, screen asleep or locked): the sky and
+    /// scrolling titles stop drawing.
+    var cardAnimationsPaused: Bool {
+        get { self[AnimationsPausedKey.self] }
+        set { self[AnimationsPausedKey.self] = newValue }
+    }
+
+    /// True while the pointer is on the bar or a mini window is open: animations run at
+    /// full rate and long titles scroll. Otherwise the sky ticks slowly and titles rest.
+    /// Defaults to true, so the mini window (outside the bar) is always lively.
+    var cardsLively: Bool {
+        get { self[LivelyKey.self] }
+        set { self[LivelyKey.self] = newValue }
+    }
+}
+
+private struct LivelyKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 /// Colours and proportions of the card bar, taken from the reference design:
 /// a near-black bar holding rounded dark-grey cards.
 enum CardStyle {
@@ -63,6 +106,8 @@ struct Marquee: View {
     let font: Font
     let color: Color
     @State private var textWidth: CGFloat = 0
+    @Environment(\.cardAnimationsPaused) private var paused
+    @Environment(\.cardsLively) private var lively
 
     var body: some View {
         Text(text).font(font).lineLimit(1).opacity(0)       // sets the height; width comes from the parent
@@ -71,7 +116,7 @@ struct Marquee: View {
                 GeometryReader { g in
                     let overflow = max(0, textWidth - g.size.width)
                     if overflow > 0 {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                        TimelineView(FrameSchedule(fps: 20, paused: paused || !lively)) { ctx in
                             label.offset(x: -Self.offset(overflow, ctx.date.timeIntervalSinceReferenceDate))
                         }
                         .frame(width: g.size.width, height: g.size.height, alignment: .leading)

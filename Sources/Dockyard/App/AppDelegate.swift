@@ -5,9 +5,11 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var dock: DockController!
     private var statusItem: NSStatusItem!
+    private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = ConfigStore.shared
+        quitCleanlyOnSignals()
         Cards.shared.start()
         dock = DockController()
         dock.show()
@@ -34,6 +36,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Cards.shared.screenTime.save()
         if ConfigStore.shared.config.hideSystemDock {
             SystemDock.restore()
+        }
+    }
+
+    /// `kill`, Activity Monitor's Quit and logging out send signals that would end the
+    /// app without applicationWillTerminate, leaving Apple's Dock hidden. Route them
+    /// through a normal quit so the Dock always comes back.
+    private func quitCleanlyOnSignals() {
+        for sig in [SIGTERM, SIGINT, SIGHUP] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            signalSources.append(source)
         }
     }
 

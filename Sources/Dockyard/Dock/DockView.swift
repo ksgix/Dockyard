@@ -13,9 +13,12 @@ private struct SizeKey: PreferenceKey {
 /// shrink-wrap around it.
 struct DockRootView: View {
     var onSize: (CGSize) -> Void
+    @ObservedObject private var ui = DockUIState.shared
 
     var body: some View {
         DockBar()
+            .environment(\.cardAnimationsPaused, ui.animationsPaused)
+            .environment(\.cardsLively, ui.pointerNear)
             .fixedSize()
             .padding(.horizontal, 16)
             .padding(.top, 14)
