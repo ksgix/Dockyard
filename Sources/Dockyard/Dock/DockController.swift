@@ -29,6 +29,8 @@ final class DockUIState: ObservableObject {
 final class DockController {
     private let panel: DockPanel
     private var contentSize = CGSize(width: 600, height: 90)
+    /// False until the bar has reported its real size (`contentSize` is a guess until then).
+    private var measured = false
     /// Window width: at least the bar's, and wider while the bar animates smaller.
     private var windowWidth: CGFloat = 0
     private var shrinkWork: DispatchWorkItem?
@@ -88,6 +90,22 @@ final class DockController {
             Task { @MainActor in self?.tickAutohide() }
         }
 
+        // The strip windows stay out of: the screen's full width, from 6 pt above the bar
+        // (its top padding is 9 pt) down to the bottom, in Accessibility's top-left coordinates.
+        WindowLimiter.shared.reservedArea = { [weak self] in
+            guard let self, self.measured, !self.manuallyHidden, !ConfigStore.shared.config.autohide,
+                  let sf = self.screen?.frame else { return nil }
+            let mainHeight = NSScreen.screens.first?.frame.height ?? sf.height
+            let height = self.contentSize.height - 9 + 6
+            return CGRect(x: sf.minX, y: mainHeight - sf.minY - height, width: sf.width, height: height)
+        }
+        ConfigStore.shared.$config
+            .map(\.keepWindowsAboveBar)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { on in Task { @MainActor in if on { WindowLimiter.shared.refresh() } } }
+            .store(in: &cancellables)
+
         ConfigStore.shared.$config
             .map(\.autohide)
             .removeDuplicates()
@@ -130,6 +148,7 @@ final class DockController {
     /// and the bar never gets cut off or jumps.
     private func contentSizeChanged(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != contentSize else { return }
+        measured = true
         contentSize = size
         fitToScreen()
         shrinkWork?.cancel()

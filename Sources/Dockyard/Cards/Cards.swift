@@ -211,6 +211,23 @@ struct ScreenTimeCard: View {
             BatteryPart(battery: battery, h: h)
             Spacer(minLength: 0)
         }
+        .background(alignment: .trailing) {
+            // Low battery: the battery half glows orange (red at 10%) and the card is outlined.
+            if battery.low {
+                LinearGradient(colors: [.clear, battery.color.opacity(0.28)], startPoint: .leading, endPoint: .trailing)
+                    .transition(.opacity)
+            }
+        }
+        .overlay {
+            if battery.low {
+                RoundedRectangle(cornerRadius: CardStyle.radius(h), style: .continuous)
+                    .strokeBorder(battery.color.opacity(0.85), lineWidth: 1.5)
+                    .shadow(color: battery.color.opacity(0.6), radius: 4)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.5), value: battery.low)
+        .animation(.easeInOut(duration: 0.5), value: battery.critical)
     }
     @ObservedObject private var battery = Battery.shared
 }
@@ -222,11 +239,19 @@ private struct BatteryPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: h * 0.04) {
             if battery.present {
-                Text(battery.percentText)
-                    .font(.system(size: CardStyle.text(h, 0.27, min: 10), weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(battery.level <= 0.2 && !battery.charging ? battery.color : .white)
-                    .contentTransition(.numericText(value: battery.level))
-                    .animation(.easeOut(duration: 0.4), value: battery.level)
+                HStack(spacing: h * 0.05) {
+                    Text(battery.percentText)
+                        .font(.system(size: CardStyle.text(h, 0.27, min: 10), weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(battery.low ? battery.color : .white)
+                        .contentTransition(.numericText(value: battery.level))
+                        .animation(.easeOut(duration: 0.4), value: battery.level)
+                    if battery.low {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.system(size: CardStyle.text(h, 0.2, min: 9), weight: .bold))
+                            .foregroundStyle(battery.color)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
                 BatteryGlyph(level: battery.level, color: battery.color, plugged: battery.pluggedIn)
                     .frame(width: h * 0.62, height: h * 0.25)
                 Text(battery.full ? "Charged" : battery.charging ? (battery.minutesLeft.map { Battery.minutes($0) + " to full" } ?? "Charging")

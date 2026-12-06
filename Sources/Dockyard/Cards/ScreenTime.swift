@@ -133,6 +133,17 @@ private struct BatterySection: View {
                     Text(battery.statusText).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
             }
+            if battery.low {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(battery.color)
+                    Text(battery.lowPowerMode ? "Low battery. Plug in soon." : "Low battery. Plug in, or turn on Low Power Mode.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(battery.color.opacity(0.18)))
+            }
             VStack(spacing: 6) {
                 row("Power source", battery.pluggedIn ? "Power adapter" : "Battery")
                 if let p = health.percent { row("Maximum capacity", "\(p)%") }

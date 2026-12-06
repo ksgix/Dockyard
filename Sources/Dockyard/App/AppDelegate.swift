@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppsModel.writeIconSheet(to: CommandLine.arguments[i + 1], cell: CGFloat(cell ?? 64))
             exit(0)
         }
+        // `Dockyard --ax-check` prints whether Dockyard may use Accessibility (no prompt).
+        if CommandLine.arguments.contains("--ax-check") {
+            print(AXIsProcessTrusted() ? "trusted" : "not trusted")
+            exit(0)
+        }
         // `Dockyard --ticktick-check` prints the HTTP status of the habit calls (never the token).
         if CommandLine.arguments.contains("--ticktick-check") {
             guard let token = Keychain.get(.ticktick) else { print("no token"); exit(0) }
@@ -62,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Cards.shared.start()
         dock = DockController()
         dock.show()
+        WindowLimiter.shared.start()
         setupStatusItem()
 
         if config.config.hideSystemDock {

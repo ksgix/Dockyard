@@ -74,6 +74,11 @@ private struct GeneralSettings: View {
                     }
                 }
                 Text("App icons are this size; cards are \(Int(store.config.cardHeight)) pt tall.").font(.caption).foregroundStyle(.secondary)
+                Toggle("Keep windows above the dock", isOn: $store.config.keepWindowsAboveBar)
+                    .help("Windows stop at the top of the dock and snap to it, like with Apple's Dock.")
+                if store.config.keepWindowsAboveBar && !Sandbox.isOn {
+                    AccessibilityStatus()
+                }
                 Toggle("Automatically hide and show the dock", isOn: $store.config.autohide)
                 Toggle("Hide when a window covers the dock", isOn: $store.config.hideWhenCovered)
                     .help("Full-screen and maximised windows get the whole screen; touch the bottom edge to bring the dock back.")
@@ -390,5 +395,29 @@ private struct WeatherSettings: View {
             results = await Weather.search(query)
             searching = false
         }
+    }
+}
+
+/// Whether Dockyard may resize other apps' windows, with a way to allow it.
+private struct AccessibilityStatus: View {
+    @State private var trusted = AXIsProcessTrusted()
+    private let poll = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        HStack {
+            if trusted {
+                Label("Accessibility allowed", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green).font(.caption)
+            } else {
+                Label("Needs Accessibility permission to resize windows", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).font(.caption)
+                Spacer()
+                Button("Allow…") {
+                    WindowLimiter.shared.requestTrust()
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                }
+            }
+        }
+        .onReceive(poll) { _ in trusted = AXIsProcessTrusted() }
     }
 }

@@ -62,6 +62,10 @@ struct DockConfig: Codable, Equatable {
     var iconColor = ""
     /// Per-app icon colours (bundle ID → same values), overriding `iconColor`.
     var appIconColors: [String: String] = [:]
+    /// Windows stop at the top of the bar, like with Apple's Dock: resizing and tiling
+    /// can't reach under it, and windows dropped just over it snap up to its edge
+    /// (needs Accessibility permission).
+    var keepWindowsAboveBar = true
     var showRunningApps = true
     var hideSystemDock = false
 

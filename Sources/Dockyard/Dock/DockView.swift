@@ -147,7 +147,9 @@ struct BarBackground: View {
             .overlay(shape.fill(Color(white: 0.04).opacity(0.78)))
             .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
             .environment(\.colorScheme, .dark)
-            .shadow(color: .black.opacity(0.35), radius: 14, y: 4)
+            // Small enough to fade out inside the window's 9 pt margin: a bigger shadow gets
+            // cut off at the window's edge and shows as a grey band over light windows.
+            .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
     }
 }
 

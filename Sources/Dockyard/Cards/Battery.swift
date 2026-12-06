@@ -56,6 +56,11 @@ final class Battery: ObservableObject {
             minutesLeft = valid((charging ? d[kIOPSTimeToFullChargeKey] : d[kIOPSTimeToEmptyKey]) as? Int)
                 ?? valid(Self.registryMinutes(charging ? ["AvgTimeToFull"] : ["AvgTimeToEmpty", "TimeRemaining"]))
                 ?? (charging || pluggedIn ? nil : forecast())
+            // Debug aid: `--fake-battery 15` shows the card as if at 15% on battery.
+            if let i = CommandLine.arguments.firstIndex(of: "--fake-battery"), i + 1 < CommandLine.arguments.count,
+               let pct = Double(CommandLine.arguments[i + 1]) {
+                level = pct / 100; pluggedIn = false; charging = false; full = false; minutesLeft = Int(pct * 4)
+            }
             return
         }
         present = false
@@ -120,11 +125,19 @@ final class Battery: ObservableObject {
         return h
     }
 
+    /// Under 20% and not plugged in: the card gets marked.
+    var low: Bool { present && !pluggedIn && level < 0.2 }
+    /// 10% or less: the mark turns red.
+    var critical: Bool { low && level <= 0.1 }
+
+    static let orange = Color(red: 1, green: 0.62, blue: 0.04)
+    static let red = Color(red: 1, green: 0.27, blue: 0.23)
+
     var color: Color {
         if charging || full { return Color(red: 0.2, green: 0.84, blue: 0.4) }
+        if critical { return Self.red }
+        if low { return Self.orange }
         if lowPowerMode { return Color(red: 1, green: 0.8, blue: 0) }
-        if level <= 0.1 { return Color(red: 1, green: 0.27, blue: 0.23) }
-        if level <= 0.2 { return Color(red: 1, green: 0.62, blue: 0.04) }
         return .white
     }
 
