@@ -1,82 +1,153 @@
 # Dockyard
 
-A native macOS dock replacement with live widget cards, built in Swift and SwiftUI.
+A native macOS Dock replacement, built in Swift and SwiftUI. One dark rounded bar holds your apps and a row of live widget cards: weather, music, habits, reminders, GitHub, screen time and battery.
 
-One dark rounded bar: your apps on the left, a thin separator, then tall rounded cards. Hover a card for a mini window with more detail; click it to keep the mini window open.
+It behaves like the Dock you already know. You can drag items to rearrange them, drag them off to remove them, and right-click for menus. Running apps get a dot. Maximised and tiled windows stop at the top of the bar.
+
+## Features
+
+- **Apps and cards in one bar.** Pinned apps sit on the left, then running apps that aren't pinned, a thin separator and the cards. If everything won't fit across the screen, the bar scales itself down.
+- **Mini windows.** Hover over a card to see more detail above it. Click the card to keep the mini window open until you click somewhere else. Mini windows hide while you type.
+- **Windows stay above the bar.** Windows you resize, zoom or tile into the bar end at its top edge. A window dropped with its bottom edge on the bar snaps up onto it like a magnet. One pushed past the bottom of the screen stays where you put it, as with Apple's Dock. This needs the Accessibility permission.
+- **Out of the way when you need the space.** The bar can hide automatically, and it can also hide when a full-screen or maximised window covers it. Touch the bottom edge of the screen to bring it back.
+- **Icon colours.** Right-click an app and choose Icon Colour to recolour its icon without replacing it. You can pick mono or one of 11 soft tints. Icon Colour for All Apps is in the bar's right-click menu. You can also set a custom image for any app.
+- **Apple's Dock tucked away.** Dockyard can hide Apple's Dock while it runs, and it puts your settings back when it quits (see [Replacing the macOS Dock](#replacing-the-macos-dock)).
+- **Light on resources.** Data comes from system notifications wherever possible instead of polling, and animations pause when nothing is on screen.
 
 ## Cards
 
 | Card | What it shows | Setup |
 |---|---|---|
-| Clock | Time and date; the mini window has a month calendar | None |
-| Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days; full forecast in the mini window (Open-Meteo) | Settings → Weather, or leave it on your time zone's city |
-| App folder | Four apps in a 2×2 grid, click one to open it; the mini window shows the whole folder | Settings → Widgets → App folder |
-| TickTick Habits | A ring with the share of today's habits done; check habits off in the mini window | Settings → Accounts → TickTick |
-| Now Playing | Artwork, title, artist, progress, round back / play / forward buttons | None. Follows Spotify or Apple Music; macOS asks once to allow control |
-| GitHub | Contributions today, streak, heatmap; unread notifications with a token | Settings → Accounts: a username (public graph) or a token |
-| Reminders | Count due today or overdue, the next two; tick them off on the card | Grant access when asked |
-| Screen Time | A ring of today's active time against a daily goal; top apps in the mini window | Settings → Widgets → Screen time. Counted by Dockyard while it runs: macOS has no public Screen Time API |
+| Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days, with the full forecast in the mini window. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city. Celsius or Fahrenheit |
+| Now Playing | Artwork, title, artist, progress, and back / play / forward buttons. A small meter shows the level when you change the volume | None. It follows Spotify (updates instantly) or Apple Music. macOS asks once to let Dockyard control them |
+| TickTick Habits | A ring with the share of today's habits done. Check habits off in the mini window, including past days | Settings → Accounts → TickTick |
+| Reminders | How many are due today or overdue, and the next two. Tick them off on the card | Allow access when macOS asks |
+| GitHub | Contributions today, your streak and a heatmap. With a token it also shows unread notifications | Settings → Accounts: a username (public graph) or a token |
+| App Folder | Four apps in a 2×2 grid; click one to open it. The mini window shows the whole folder | Settings → Widgets → App folder |
+| Screen Time & Battery | A ring of today's active time against a daily goal, plus the battery level and the time left. The card turns orange under 20% and red at 10%. The mini window shows the top apps, and battery health and cycle count | Settings → Widgets → Screen time. Dockyard counts the time itself while it runs, because macOS has no public Screen Time API |
 
-**Like Dock items.** Drag apps and cards to rearrange them. Drag one off the bar and let go to remove it ("Remove" shows while you're far enough). Right-click the bar → Add Widget brings a card back. Right-click a card for Refresh, its settings, or Remove from Dock. Turn cards on or off and reorder them in Settings → Widgets too.
+**Arranging cards.** Drag apps and cards to rearrange them. To remove one, drag it off the bar and let go once "Remove" shows. To bring a card back, right-click the bar and choose Add Widget. Right-click a card for Refresh, its settings or Remove from Dock. You can also switch cards on or off and reorder them in Settings → Widgets.
 
-The size slider in Settings → General sets the app icons; cards are 1.7× as tall. If everything won't fit across the screen, the bar scales itself down.
+The size slider in Settings → General sets the size of the app icons, and cards are 1.7 times as tall.
 
-## Build & run
+## Requirements
+
+- macOS 14 Sonoma or later
+- Xcode or the Swift command-line tools, version 5.9 or later, to build it
+
+## Build and install
 
 ```bash
-./scripts/build-app.sh            # builds build/Dockyard.app
-open build/Dockyard.app
-./scripts/build-app.sh --install  # copies to /Applications (needed for "Open at login")
+./scripts/build-app.sh --install
 ```
 
-The script signs with your Apple Development identity if you have one, so macOS remembers permissions across rebuilds.
+This builds `build/Dockyard.app` and copies it to `/Applications`. The copy in `/Applications` is the one you need for Open Dockyard at login. To build only the app, leave out `--install` and open `build/Dockyard.app` directly.
 
-For quick iteration: `swift build && .build/debug/Dockyard`.
-`Dockyard --snapshot out.png` renders the dock to a PNG after 4 seconds.
+The script signs the app with your Apple Development identity if you have one. That way macOS remembers Dockyard's permissions across rebuilds.
 
-## Sandbox mode (try it without risk)
+### Permissions
+
+Dockyard asks for each permission only when a feature needs it:
+
+| Permission | Used for |
+|---|---|
+| Accessibility | Keeping windows above the bar. Without it, everything else still works |
+| Automation (Spotify, Music) | Showing and controlling what's playing |
+| Reminders | The Reminders card |
+
+Tokens for GitHub and TickTick are kept in your login Keychain.
+
+## Replacing the macOS Dock
+
+Turn on Settings → General → **Hide the macOS Dock while Dockyard is running**.
+
+macOS has no API to remove its Dock, so Dockyard does the following:
+
+1. It saves a copy of your Dock settings to `~/Library/Application Support/Dockyard/com.apple.dock.backup.plist`. It does this once, before its first change.
+2. It sets Apple's Dock to auto-hide with a 1000-second delay.
+3. Mission Control always shows Apple's Dock, so Dockyard also makes it as small as possible and moves it to the left edge. It turns off magnification too.
+
+When Dockyard quits, it puts each of these settings back the way it was. This includes being quit with `kill`, from Activity Monitor or by logging out. You can also restore Apple's Dock at any time with the menu bar icon → **Restore macOS Dock**.
+
+If Dockyard didn't quit cleanly, use one of these:
+
+```bash
+./scripts/reset.sh --restore-dock    # turns auto-hide back off
+defaults import com.apple.dock ~/Library/Application\ Support/Dockyard/com.apple.dock.backup.plist && killall Dock   # every Dock setting from the backup
+```
+
+To remove every trace of Dockyard, run `./scripts/reset.sh --everything`. It removes the settings, Keychain tokens, permissions, the login item and the app, and asks before deleting anything.
+
+## Sandbox mode
+
+You can try Dockyard without it touching anything on your Mac:
 
 ```bash
 ./scripts/build-app.sh --sandbox
 open "build/Dockyard Sandbox.app"
 ```
 
-The sandbox build is a separate app (`app.dockyard.Dockyard.sandbox`) with an orange SANDBOX label on the dock.
+The sandbox build is a separate app (`app.dockyard.Dockyard.sandbox`) with an orange SANDBOX label on the bar.
 
 | | Normal | Sandbox |
 |---|---|---|
 | Settings | `~/Library/Application Support/Dockyard` | `~/Library/Application Support/Dockyard-Sandbox` |
-| Tokens | login Keychain | a 0600 file in the sandbox folder |
+| Tokens | login Keychain | a file only you can read, in the sandbox folder |
 | Hide the macOS Dock | available | disabled |
+| Keep windows above the dock | available | disabled |
 | Open at login | available | disabled |
-| Empty Trash / move to Trash | available | disabled |
-| macOS permissions | own entry | separate entry, reset by the script |
+| macOS permissions | its own entry | a separate entry, reset by the script |
 
-To wipe the sandbox completely (quit it, delete its folder, reset its permissions):
+To wipe the sandbox completely (quit it, delete its folder and reset its permissions), run `./scripts/reset.sh`.
 
-```bash
-./scripts/reset.sh
-```
+The sandbox still uses your real accounts. If you complete a TickTick habit or a reminder there, it's completed for real.
 
-The sandbox still uses your real accounts. Completing a TickTick task or a reminder there completes it for real.
-For full OS isolation, run Dockyard inside a macOS virtual machine (see Dock Lab below). Nothing in Dockyard needs that, though: it doesn't use root, kernel extensions or SIP changes.
-
-## Replacing the macOS Dock
-
-Settings → General → "Hide the macOS Dock while Dockyard is running".
-Before its first change, Dockyard saves a copy of your Dock settings to `~/Library/Application Support/Dockyard/com.apple.dock.backup.plist`.
-It then sets the system Dock to auto-hide with a 1000-second delay, and restores your previous setting when Dockyard quits.
-If something goes wrong:
+## Development
 
 ```bash
-./scripts/reset.sh --restore-dock
+swift build && .build/debug/Dockyard
 ```
 
-Or use the menu bar icon → Restore macOS Dock. To remove every trace of Dockyard (settings, Keychain tokens, permissions, the app), run `./scripts/reset.sh --everything`. It asks before deleting anything.
+Run the app binary with these flags to render or fake things while working on it:
+
+| Flag | Does |
+|---|---|
+| `--snapshot out.png` | Renders the bar to a PNG after 4 seconds |
+| `--open-card <kind> [--card-snapshot out.png]` | Opens a card's mini window, pinned (`weather`, `nowplaying`, `habits`, `reminders`, `github`, `folder`, `screentime`) |
+| `--sky-snapshot out.png` | Renders every weather sky to one sheet |
+| `--icon-sheet out.png [cell]` | Renders every app icon in every icon colour |
+| `--fake-battery <percent>` | Shows the battery as if it were at that level, on battery power |
+| `--fake-volume-change` | Shows the volume meter without changing the volume |
+| `--set-icon <bundle id> <image or .app>` | Sets a custom icon, then quits |
+| `--ticktick-check` | Prints the HTTP status of the TickTick calls (never the token) |
+
+To log what window limiting does, run `defaults write app.dockyard.Dockyard debugWindowLimiter -bool true`. The log goes to `windowlimiter.log` in the data folder.
+
+### Layout
+
+```
+Sources/Dockyard/
+  App/          entry point, menu bar item, debug flags
+  Config/       JSON config, Keychain, TickTick sign-in, Apple's Dock (hide, tuck, restore)
+  Dock/         the bar's panel, app icons and colours, cards, drag and drop, mini windows,
+                keeping windows above the bar
+  Cards/        one file per card: data model + mini window (Cards.swift draws the card faces)
+  Settings/     settings window
+Sources/DockTile/     prototype: live Dock-icon tiles (clock, CPU)
+Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in Apple's real Dock
+lab/                  Dock Lab scripts for the VM
+scripts/              build, reset and VM helpers
+```
+
+### Adding a card
+
+1. Add a case to `WidgetKind` in `Config/ConfigStore.swift`, with its title, symbol and `aspect` (width ÷ height).
+2. Put its model and mini window (`DetailCard { … }`) in `Cards/YourCard.swift`, and have `Cards` own and tick the model.
+3. Draw the card face in `Cards/Cards.swift`, and add it to the switches in `CardFace` and `CardDetail`.
 
 ## Dock Lab: experiments with Apple's real Dock, in a VM
 
-`lab/` holds experiments that change Apple's own Dock rather than replacing it. They are meant to run in a throwaway macOS virtual machine, so your Mac's Dock is never touched.
+`lab/` holds experiments that change Apple's own Dock rather than replace it. They're meant to run in a throwaway macOS virtual machine, so your Mac's Dock is never touched.
 
 **VM setup (once).**
 
@@ -97,7 +168,7 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 ./scripts/vm.sh push lab/dock-tweaks.sh                       # copy into the VM's share/files/
 ```
 
-**Dock tweaks** (`lab/dock-tweaks.sh`, run inside the VM). The first run saves the original Dock prefs. `restore` puts them back.
+**Dock tweaks** (`lab/dock-tweaks.sh`, run inside the VM). The first run saves the original Dock settings, and `restore` puts them back.
 
 | Command | Effect |
 |---|---|
@@ -107,7 +178,7 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 | `look <px>` | icon size with magnification |
 | `side left\|bottom\|right` | Dock position |
 | `running-only` | show only running apps |
-| `suck` | "suck" minimize effect, minimize into the app icon |
+| `suck` | "suck" minimise effect, minimise into the app icon |
 | `add <path.app>` / `list` | pin an app / print pinned items |
 | `restore` | original Dock back |
 
@@ -117,7 +188,7 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 ./scripts/vm.sh run 'bash files/dock-tweaks.sh restore'
 ```
 
-**Live Dock tiles** (`Sources/DockTile`). These are small apps whose icon in the real Dock is a live widget: a clock, or CPU usage with a graph. Each one redraws `NSApp.dockTile`. Right-click the icon for its menu; click it for a detail panel.
+**Live Dock tiles** (`Sources/DockTile`). These are small apps whose icon in the real Dock is a live widget: a clock, or CPU usage with a graph. Each one redraws `NSApp.dockTile`. Right-click the icon for its menu, or click it for a detail panel.
 
 ```bash
 ./scripts/build-tiles.sh                       # build/tiles/Clock Tile.app, CPU Tile.app
@@ -125,51 +196,21 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 ./scripts/vm.sh run 'cp -R "files/Clock Tile.app" ~/Applications/ && open ~/Applications/"Clock Tile.app"'
 ```
 
-**Widgets in the real Dock** (`Sources/DockOverlay`, prototype). Dockyard's card bar replaced this approach: Apple's Dock keeps every item icon-sized, and the floating widgets can't be dragged or removed like Dock items. The card models started here and now live in `Sources/Dockyard/Cards`. Dock icons are always square, so this one cheats. `dock-tweaks.sh widgets` adds a block of spacer tiles after your apps, with a small spacer on each side. Dock Overlay finds the block through the Dock's accessibility tree and floats the widgets over it, at the same height and baseline as the icons. It draws a separator line over each small spacer, so the widgets sit in a section of their own: `apps | widgets | running apps · Downloads · Trash`.
+**Widgets in the real Dock** (`Sources/DockOverlay`, prototype). This approach came before Dockyard's card bar, which replaced it. Apple's Dock keeps every item icon-sized, and floating widgets can't be dragged or removed like Dock items. The card models started here and now live in `Sources/Dockyard/Cards`.
 
-| Widget | Shows | Data |
-|---|---|---|
-| `nowplaying` | track, artwork, progress, play/pause/next; long titles scroll | Spotify or Apple Music through AppleScript, because macOS 15.4+ blocks other apps from the system Now Playing info |
-| `weather` | a live sky: the sun turns, clouds drift, rain and snow fall, storms flash, stars at night | Open-Meteo, free and keyless. City from the time zone, or `defaults write app.dockyard.tile.overlay city "Berlin"`; `fahrenheit -bool true` for °F |
-| `github` | contributions today plus a heatmap; unread notifications with a token | Dockyard's GitHub token from the Keychain, or a public graph via `… githubUser <login>` |
-| `ticktick` | today's habits as rings; check them off in the mini window | TickTick Open API with Dockyard's TickTick sign-in |
-| `folder` | four apps in one icon-sized slot; click one to open it, and the mini window has the rest | `… folder -array com.apple.finder com.apple.Music …` |
-| `reminders` | due today and overdue; tick them off in the mini window | EventKit. macOS asks for Reminders access |
-| `screentime` | today's active time and top apps | Counted by Dock Overlay itself: frontmost app while you're active, saved per day. macOS has no public Screen Time API |
+Dock icons are always square, so this prototype cheats:
 
-**Mini windows.** Hover over a widget and a mini window opens above it, and closes again when the mouse leaves. A click pins it until you click somewhere else. Right-click a widget for Refresh and Quit.
+1. `dock-tweaks.sh widgets` adds a block of spacer tiles after your apps, with a small spacer on each side.
+2. Dock Overlay finds the block through the Dock's accessibility tree. It floats the widgets over it, at the same height and baseline as the icons.
+3. It draws a separator line over each small spacer, so the widgets sit in a section of their own: `apps | widgets | running apps · Downloads · Trash`.
 
 ```bash
 ./scripts/build-tiles.sh
 ./scripts/vm.sh push lab/dock-tweaks.sh && ./scripts/vm.sh push "build/tiles/Dock Overlay.app"
-./scripts/vm.sh run 'bash files/dock-tweaks.sh widgets 19'   # original Dock + "| 19-icon widget block |", no magnification
-./scripts/vm.sh run 'bash files/dock-tweaks.sh remove Music Photos Mail FaceTime Maps Contacts TV'   # they live in the folder now
+./scripts/vm.sh run 'bash files/dock-tweaks.sh widgets 19'
 ./scripts/vm.sh run 'nohup "files/Dock Overlay.app/Contents/MacOS/DockOverlay" >/dev/null 2>&1 &'
 ```
 
-Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. Add `:<icons>` to change a width, e.g. `weather:2`; folders default to 1 and the rest to 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width. Changes apply live. To preview a sky, run `defaults write app.dockyard.tile.overlay weatherDemo rain` (`clear`, `partly`, `cloudy`, `fog`, `snow`, `storm`, or add `-night`), and `defaults delete … weatherDemo` to go back. The older `clock` and `system` widgets still work.
+Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. To change a widget's width, add `:<icons>`, for example `weather:2`. Folders are 1 icon wide by default and the rest are 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width.
 
-It needs Accessibility permission. Started from the agent, Terminal's permission covers it; opened from Finder, it needs its own. Pass `--debug` to outline every Dock item, or `--log` to log hover and mini-window events to stderr. Known limits: it lags magnification (hence `nomag`), and it supports only a Dock at the bottom of the screen.
-
-To screenshot the VM from the Mac, run `./scripts/vm.sh run 'screencapture -x files/shot.png'`. Terminal in the VM needs Screen Recording permission for this.
-
-## Layout
-
-```
-Sources/Dockyard/
-  App/        entry point, menu bar item
-  Config/     JSON config (~/Library/Application Support/Dockyard), Keychain, TickTick sign-in, system Dock toggle
-  Dock/       panel window, app icons, the bar, card tiles, drag and drop, mini windows
-  Cards/      one file per card: data model + mini window (Cards.swift has the card faces)
-  Settings/   settings window
-Sources/DockTile/  live Dock-icon tiles (clock, CPU)
-Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in the real Dock
-lab/               Dock Lab scripts for the VM
-scripts/           build, reset and VM helpers
-```
-
-### Adding a card
-
-1. Add a case to `WidgetKind` in `Config/ConfigStore.swift` (title, symbol, `aspect` = width ÷ height).
-2. Put its model and mini window (`DetailCard { … }`) in `Cards/YourCard.swift`; let `Cards` own and tick the model.
-3. Draw the card face in `Cards/Cards.swift` and add it to the switches in `CardFace` and `CardDetail`.
+Dock Overlay needs the Accessibility permission. It falls behind while the Dock magnifies, and only supports a Dock at the bottom of the screen.
