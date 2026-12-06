@@ -339,7 +339,7 @@ private struct AccountsSettings: View {
             }
 
             Section("Now Playing & Reminders") {
-                Text("Now Playing follows Spotify or Apple Music; macOS asks once for permission to control them. Reminders asks for access the first time the card loads.")
+                Text("Now Playing follows Spotify; macOS asks once for permission to control it. Reminders asks for access the first time the card loads.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

@@ -56,7 +56,7 @@ extension Demo {
         np.tint = Color(red: 0.95, green: 0.55, blue: 0.35)
         np.error = nil
 
-        // Habits: five habits, mostly kept over the last 20 weeks.
+        // Habits: five habits, mostly kept over the past year.
         let habits: [Habits.Habit] = [
             .init(id: "read", name: "Read 20 pages", color: Color(red: 0.35, green: 0.6, blue: 1), goal: 1, unit: "", value: 1),
             .init(id: "run", name: "Morning run", color: Color(red: 1, green: 0.55, blue: 0.25), goal: 1, unit: "", value: 1),

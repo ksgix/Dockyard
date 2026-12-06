@@ -23,7 +23,7 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 | Card | What it shows | Setup |
 |---|---|---|
 | Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days, with the full forecast in the mini window. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city. Celsius or Fahrenheit |
-| Now Playing | Artwork, title, artist, progress, and back / play / forward buttons. A small meter shows the level when you change the volume | None. It follows Spotify (updates instantly) or Apple Music. macOS asks once to let Dockyard control them |
+| Now Playing | Artwork, title, artist, progress, and back / play / forward buttons. A small meter shows the level when you change the volume | None. It follows Spotify and updates instantly. macOS asks once to let Dockyard control it |
 | TickTick Habits | A ring with the share of today's habits done. Check habits off in the mini window, including past days | Settings → Accounts → TickTick |
 | Reminders | How many are due today or overdue, and the next two. Tick them off on the card | Allow access when macOS asks |
 | GitHub | Contributions today, your streak and a heatmap. With a token it also shows unread notifications | Settings → Accounts: a username (public graph) or a token |
@@ -56,7 +56,7 @@ Dockyard asks for each permission only when a feature needs it:
 | Permission | Used for |
 |---|---|
 | Accessibility | Keeping windows above the bar. Without it, everything else still works |
-| Automation (Spotify, Music) | Showing and controlling what's playing |
+| Automation (Spotify) | Showing and controlling what's playing |
 | Reminders | The Reminders card |
 
 Tokens for GitHub and TickTick are kept in your login Keychain.

@@ -25,7 +25,8 @@ final class Habits: ObservableObject {
     @Published var streak = 0
     /// Habit id → date stamp (yyyymmdd) → value checked in.
     @Published private(set) var history: [String: [Int: Double]] = [:]
-    static let weeks = 20
+    /// How far back check-ins are read: a year, for the mini window's year view.
+    static let weeks = 54
     private var lastFetch = Date.distantPast
     private var failures = 0
     private let base = "https://api.ticktick.com/open/v1"
@@ -239,10 +240,10 @@ struct HabitsDetail: View {
             } else {
                 HStack(spacing: 18) {
                     stat("\(h.doneCount)/\(h.habits.count)", "today")
-                    stat("\(h.streak)", "day streak")
+                    stat("\(h.streak)", h.streak == 1 ? "day streak" : "days streak")
                     stat("\(h.days.filter { $0.count > 0 }.count)", "active days")
                 }
-                Heatmap(days: h.days).frame(height: 62)
+                ContributionGraph(days: h.days, key: "graphYear.habits")
             }
             let week = Habits.lastDays(7)
             ForEach(h.habits) { habit in

@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Sandbox mode: a separate build ("Dockyard Sandbox.app", its own bundle ID) that keeps
-/// all data in its own folder, never touches the macOS Dock, Keychain or login items,
-/// and disables destructive actions such as emptying the Trash.
+/// all data in its own folder and never touches the macOS Dock, other apps' windows,
+/// the Keychain or login items.
 enum Sandbox {
     static let isOn: Bool =
         (Bundle.main.object(forInfoDictionaryKey: "DockyardSandbox") as? Bool) == true

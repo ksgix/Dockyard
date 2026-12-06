@@ -155,7 +155,8 @@ final class Weather: ObservableObject {
         humidity = r.current.relative_humidity_2m
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd"
-        days = r.daily.time.indices.map { i in
+        let count = min(r.daily.time.count, r.daily.weather_code.count, r.daily.temperature_2m_max.count, r.daily.temperature_2m_min.count)
+        days = (0..<count).map { i in
             Day(id: r.daily.time[i], date: df.date(from: r.daily.time[i]) ?? Date(), sky: Sky(code: r.daily.weather_code[i]),
                 high: r.daily.temperature_2m_max[i], low: r.daily.temperature_2m_min[i])
         }

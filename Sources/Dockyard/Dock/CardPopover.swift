@@ -103,18 +103,20 @@ final class CardPopover {
         let midX = dock.frame.minX + card.midX
         let x = min(max(midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
         let cardTop = dock.frame.maxY - card.minY
-        panel.setFrame(NSRect(x: x.rounded(), y: (cardTop + 12).rounded(), width: size.width, height: size.height), display: true)
+        // Tall mini windows (a year of habits) slide down over the bar rather than under the menu bar.
+        let y = min(cardTop + 12, screen.maxY - size.height - 8)
+        panel.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height), display: true)
     }
 
-    /// Safety net, run by the dock's 0.1 s timer: hover events can go missing (for example
-    /// when Apple's Dock window sits over the bar), so an unpinned mini window also closes
-    /// once the pointer has been off both the card and the mini window for 0.4 s.
     /// Seconds since any key was pressed anywhere. Reading the idle time needs no
     /// permission, unlike watching the keys themselves.
     private static var sinceLastKey: Double {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
     }
 
+    /// Safety net, run by the dock's 0.1 s timer: hover events can go missing (for example
+    /// when Apple's Dock window sits over the bar), so an unpinned mini window also closes
+    /// once the pointer has been off both the card and the mini window for 0.4 s.
     func watchPointer() {
         // Typing closes the mini window (pinned ones too), so it never sits over your text.
         if kind != nil, Self.sinceLastKey < 0.3 { hide(force: true); return }

@@ -2,44 +2,42 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleExecutable</key>
-    <string>Dockyard</string>
-    <key>CFBundleIdentifier</key>
-    <string>app.dockyard.Dockyard</string>
-    <key>CFBundleName</key>
-    <string>Dockyard</string>
-    <key>CFBundleDisplayName</key>
-    <string>Dockyard</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
-    <key>LSUIElement</key>
-    <true/>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSPrincipalClass</key>
-    <string>NSApplication</string>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Dockyard controls Spotify playback and can empty the Trash via Finder.</string>
-    <key>NSRemindersUsageDescription</key>
-    <string>Dockyard shows and completes your reminders in the dock.</string>
-    <key>NSRemindersFullAccessUsageDescription</key>
-    <string>Dockyard shows and completes your reminders in the dock.</string>
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>Dockyard checks servers on your local network for the Servers widget.</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsArbitraryLoads</key>
-        <true/>
-    </dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Dockyard</string>
+	<key>CFBundleExecutable</key>
+	<string>Dockyard</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.dockyard.Dockyard</string>
+	<key>CFBundleName</key>
+	<string>Dockyard</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Dockyard shows what Spotify is playing and controls playback.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Dockyard shows and completes your reminders in the dock.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Dockyard shows and completes your reminders in the dock.</string>
 </dict>
 </plist>

@@ -120,7 +120,8 @@ struct Marquee: View {
                 GeometryReader { g in
                     let overflow = max(0, textWidth - g.size.width)
                     if overflow > 0 {
-                        TimelineView(.animation(minimumInterval: nil, paused: paused || !lively)) { ctx in
+                        // 30 fps is smooth enough for scrolling text, at a fraction of the CPU of display rate.
+                        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused || !lively)) { ctx in
                             label.offset(x: -Self.offset(overflow, ctx.date.timeIntervalSinceReferenceDate))
                         }
                         .frame(width: g.size.width, height: g.size.height, alignment: .leading)
