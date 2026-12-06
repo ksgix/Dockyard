@@ -7,6 +7,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var signalSources: [DispatchSourceSignal] = []
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // `printf %s TOKEN | Dockyard --import-ticktick-token` saves a TickTick API token to
+        // the Keychain as Dockyard itself (so reading it later never prompts) and quits.
+        // `Dockyard --set-icon <bundle id> <image or .app>` sets a custom Dock icon and quits.
+        if let i = CommandLine.arguments.firstIndex(of: "--set-icon"), i + 2 < CommandLine.arguments.count {
+            let ok = AppsModel.shared.setIcon(for: CommandLine.arguments[i + 1], from: URL(fileURLWithPath: CommandLine.arguments[i + 2]))
+            print(ok ? "icon set" : "icon not set")
+            exit(0)
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--icon-sheet"), i + 1 < CommandLine.arguments.count {
+            let cell = i + 2 < CommandLine.arguments.count ? Double(CommandLine.arguments[i + 2]) : nil
+            AppsModel.writeIconSheet(to: CommandLine.arguments[i + 1], cell: CGFloat(cell ?? 64))
+            exit(0)
+        }
+        // `Dockyard --ticktick-check` prints the HTTP status of the habit calls (never the token).
+        if CommandLine.arguments.contains("--ticktick-check") {
+            guard let token = Keychain.get(.ticktick) else { print("no token"); exit(0) }
+            let sem = DispatchSemaphore(value: 0)
+            let from = Habits.stamp(Habits.lastDays(Habits.weeks * 7).first!), to = Habits.stamp(Date())
+            Task.detached {
+                var paths = ["/habit"]
+                var hr = URLRequest(url: URL(string: "https://api.ticktick.com/open/v1/habit")!)
+                hr.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                if let (d, _) = try? await URLSession.shared.data(for: hr),
+                   let list = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] {
+                    let ids = list.compactMap { $0["id"] as? String }.joined(separator: ",")
+                    paths.append("/habit/checkins?habitIds=\(ids)&from=\(from)&to=\(to)")
+                }
+                for path in paths {
+                    var req = URLRequest(url: URL(string: "https://api.ticktick.com/open/v1" + path)!)
+                    req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                    do {
+                        let (data, r) = try await URLSession.shared.data(for: req)
+                        print(path, (r as? HTTPURLResponse)?.statusCode ?? 0, data.count, "bytes", String(decoding: data.prefix(120), as: UTF8.self).contains("error") ? String(decoding: data.prefix(200), as: UTF8.self) : "")
+                    } catch { print(path, "failed:", error.localizedDescription) }
+                }
+                sem.signal()
+            }
+            sem.wait()
+            exit(0)
+        }
+        if CommandLine.arguments.contains("--import-ticktick-token") {
+            let token = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+            Keychain.set(token, for: .ticktick)
+            print(Keychain.get(.ticktick) == nil ? "not saved" : "saved")
+            exit(0)
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = ConfigStore.shared
         quitCleanlyOnSignals()
@@ -27,6 +76,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let path = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 self?.dock.snapshot(to: path)
+            }
+        }
+        if args.contains("--fake-volume-change") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { SystemVolume.shared.fakeChange() }
+        }
+        // Debug aid: `Dockyard --sky-snapshot out.png` renders every weather sky to one sheet.
+        if let i = args.firstIndex(of: "--sky-snapshot"), i + 1 < args.count {
+            SkySnapshots.write(to: args[i + 1])
+        }
+        // Debug aid: `Dockyard --open-card weather` opens that card's mini window, pinned.
+        if let i = args.firstIndex(of: "--open-card"), i + 1 < args.count, let kind = WidgetKind(rawValue: args[i + 1]) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                CardPopover.shared.click(kind)
+                if let j = args.firstIndex(of: "--card-snapshot"), j + 1 < args.count {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CardPopover.shared.snapshot(to: args[j + 1]) }
+                }
             }
         }
     }

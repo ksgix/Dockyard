@@ -66,6 +66,8 @@ final class DockDrag: ObservableObject {
 
     weak var panel: NSPanel?
     var frames: [DockItemID: CGRect] = [:]
+    /// The bar's frame in the dock window (top-left origin).
+    var barRect: CGRect = .zero
 
     private let ghostPanel: NSPanel = {
         let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -130,9 +132,11 @@ final class DockDrag: ObservableObject {
         // each side and 34 pt on top for the "Remove" label.
         ghostPanel.setFrameOrigin(NSPoint(x: mouse.x - grab.x - 20, y: mouse.y - grab.y))
 
-        let bar = panel.frame
+        let window = panel.frame
+        let bar = barRect.isEmpty ? window : CGRect(x: window.minX + barRect.minX, y: window.maxY - barRect.maxY,
+                                                    width: barRect.width, height: barRect.height)
         let onBar = mouse.y < bar.maxY + 24 && mouse.x > bar.minX - 30 && mouse.x < bar.maxX + 30
-        let newTarget = onBar ? insertionIndex(for: item, mouseX: mouse.x - bar.minX) : nil
+        let newTarget = onBar ? insertionIndex(for: item, mouseX: mouse.x - window.minX) : nil
         if newTarget != target {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { target = newTarget }
         }

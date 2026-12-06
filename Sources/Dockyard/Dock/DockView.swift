@@ -21,9 +21,14 @@ struct DockRootView: View {
             .environment(\.cardsLively, ui.pointerNear)
             .fixedSize()
             .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            .background(GeometryReader { g in Color.clear.preference(key: SizeKey.self, value: g.size) })
+            .padding(.top, 9)
+            .padding(.bottom, 4)
+            .background(GeometryReader { g in
+                Color.clear
+                    .preference(key: SizeKey.self, value: g.size)
+                    .onAppear { DockDrag.shared.barRect = g.frame(in: .global) }
+                    .onChange(of: g.frame(in: .global)) { _, r in DockDrag.shared.barRect = r }
+            })
             .onPreferenceChange(SizeKey.self) { onSize($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
@@ -40,6 +45,8 @@ struct DockBar: View {
         let config = store.config
         let h = (config.cardHeight * ui.fitScale).rounded()
         let gap = (h * 0.1).rounded()
+        // Below the icons is where the running dots go.
+        let vpad = max(6, (h * 0.16).rounded())
         let pinned = apps.pinnedApps(config.pinnedApps)
         let extraRunning = config.showRunningApps ? apps.running.filter { !config.pinnedApps.contains($0.id) } : []
         let cards = config.widgets.filter(\.enabled).map(\.kind)
@@ -65,8 +72,10 @@ struct DockBar: View {
             }
             if !extraRunning.isEmpty {
                 DockDivider(h: h).padding(.horizontal, gap / 2)
+                    .transition(.opacity)
                 ForEach(extraRunning) { app in
                     AppIconView(app: app, pinned: false).padding(.horizontal, gap / 2)
+                        .transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity))
                 }
             }
             if !cards.isEmpty {
@@ -79,11 +88,13 @@ struct DockBar: View {
             }
         }
         .padding(.horizontal, gap / 2)
-        .padding(gap)
-        .background(BarBackground(radius: CardStyle.radius(h) + gap))
+        .padding(.horizontal, gap)
+        .padding(.vertical, vpad)
+        .background(BarBackground(radius: CardStyle.radius(h) + vpad))
         .onPreferenceChange(ItemFramesKey.self) { DockDrag.shared.frames = $0 }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: config.widgets)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: config.pinnedApps)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: config.showRunningApps)
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             for p in providers {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -117,6 +128,11 @@ struct DockBar: View {
                 }
             }
         }
+        Toggle("Show Running Apps", isOn: $store.config.showRunningApps)
+        Menu("Icon Colour for All Apps") {
+            IconColorChoices(current: store.config.iconColor) { AppsModel.shared.setColorForAll($0 ?? "") }
+        }
+        Divider()
         Button("Dockyard Settings…") { SettingsWindowController.shared.show() }
     }
 }
@@ -148,19 +164,33 @@ struct CardTile: View {
     let kind: WidgetKind
     let h: CGFloat
     @State private var hovering = false
+    @State private var sheen: CGFloat = -1
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CardStyle.radius(h), style: .continuous)
         CardFace(kind: kind, h: h)
-            .overlay(
-                RoundedRectangle(cornerRadius: CardStyle.radius(h), style: .continuous)
-                    .strokeBorder(Color.white.opacity(hovering ? 0.16 : 0), lineWidth: 1)
-            )
+            .overlay(shape.strokeBorder(Color.white.opacity(hovering ? 0.16 : 0), lineWidth: 1))
+            // A soft light sweeps across the card when the pointer arrives.
+            .overlay {
+                GeometryReader { g in
+                    LinearGradient(colors: [.clear, .white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: max(h, g.size.width * 0.35), height: g.size.height * 2)
+                        .rotationEffect(.degrees(18))
+                        .offset(x: sheen * (g.size.width + h), y: -g.size.height / 2)
+                }
+                .clipShape(shape)
+                .allowsHitTesting(false)
+            }
             .brightness(hovering ? 0.03 : 0)
             .animation(.easeOut(duration: 0.15), value: hovering)
             .contentShape(RoundedRectangle(cornerRadius: CardStyle.radius(h), style: .continuous))
             .onHover { inside in
                 hovering = inside
                 CardPopover.shared.hover(kind, inside)
+                if inside {
+                    sheen = -1
+                    withAnimation(.easeOut(duration: 0.75)) { sheen = 1.2 }
+                }
             }
             .onTapGesture { CardPopover.shared.click(kind) }
             .dockItem(.card(kind)) { AnyView(CardFace(kind: kind, h: h)) }

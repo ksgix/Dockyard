@@ -1,25 +1,26 @@
 import AppKit
+import CoreImage
+import QuartzCore
 import SwiftUI
 
-// MARK: - Now playing (Spotify or Apple Music, via AppleScript)
+// MARK: - Now playing (Spotify, via AppleScript)
 
 /// Third-party apps can't read the system "Now Playing" info since macOS 15.4,
-/// so ask the players directly. The first query triggers macOS's Automation prompt.
+/// so ask Spotify directly. The first query triggers macOS's Automation prompt.
 @MainActor
 final class NowPlaying: ObservableObject {
-    enum Player: String {
-        case spotify = "Spotify", music = "Music"
-        var bundleID: String { self == .spotify ? "com.spotify.client" : "com.apple.Music" }
-        var icon: String { self == .spotify ? "dot.radiowaves.left.and.right" : "music.note" }
-    }
+    static let bundleID = "com.spotify.client"
 
-    @Published var player: Player?
+    /// Spotify is open (it may still be paused or stopped).
+    @Published var running = false
     @Published var playing = false
     @Published var title = ""
     @Published var artist = ""
     @Published var position: Double = 0
     @Published var duration: Double = 0
     @Published var artwork: NSImage?
+    /// The album art's average colour, for the card's glow.
+    @Published var tint: Color?
     @Published var error: String?
     private var trackKey = ""
     private var busy = false
@@ -36,95 +37,85 @@ final class NowPlaying: ObservableObject {
     func poll() {
         guard !busy else { return }
         lastPoll = Date()
-        let running = { (p: Player) in !NSRunningApplication.runningApplications(withBundleIdentifier: p.bundleID).isEmpty }
-        // Prefer whichever player is running; Spotify wins if both are.
-        guard let p: Player = running(.spotify) ? .spotify : running(.music) ? .music : nil else {
-            player = nil; playing = false; title = ""; return
+        // Never launch Spotify just to ask what's playing.
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty else {
+            running = false; playing = false; title = ""; artist = ""; artwork = nil; tint = nil; trackKey = ""; error = nil
+            return
         }
         busy = true
         Task {
-            let out = await Self.osascript(Self.query(p))
+            let out = await Self.osascript(Self.query)
             busy = false
             switch out {
             case .failure(let message):
-                error = message.contains("-1743") ? "Allow Automation for \(p.rawValue)" : nil
+                error = message.contains("-1743") ? "Allow Automation for Spotify" : nil
             case .success(let text):
                 error = nil
-                apply(p, text.components(separatedBy: "\n"))
+                apply(text.components(separatedBy: "\n"))
             }
         }
     }
 
-    private func apply(_ p: Player, _ f: [String]) {
-        player = p
-        guard f.count >= 6, f[0] != "stopped" else { playing = false; title = ""; artist = ""; artwork = nil; return }
+    private func apply(_ f: [String]) {
+        running = true
+        guard f.count >= 6, f[0] != "stopped" else { playing = false; title = ""; artist = ""; artwork = nil; trackKey = ""; return }
         let num = { (s: String) in Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
         playing = f[0] == "playing"
         title = f[1]; artist = f[2]
         position = num(f[3])
-        duration = p == .spotify ? num(f[4]) / 1000 : num(f[4])   // Spotify reports milliseconds
-        let key = f[5]
-        if key != trackKey {
-            trackKey = key
+        duration = num(f[4]) / 1000   // Spotify reports milliseconds
+        if f[5] != trackKey {
+            trackKey = f[5]
             artwork = nil
-            loadArtwork(p, f.count > 6 ? f[6] : "")
+            loadArtwork(f.count > 6 ? f[6] : "")
         }
     }
 
-    private func loadArtwork(_ p: Player, _ ref: String) {
+    private func loadArtwork(_ ref: String) {
         let key = trackKey
+        guard let url = URL(string: ref), url.scheme == "https" else { return }
         Task {
-            var image: NSImage?
-            if p == .spotify, let url = URL(string: ref), url.scheme == "https" {
-                if let (data, _) = try? await URLSession.shared.data(from: url) { image = NSImage(data: data) }
-            } else if p == .music, !ref.isEmpty {
-                image = NSImage(contentsOfFile: ref)
-            }
-            if key == trackKey { artwork = image }
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            guard key == trackKey, let image = NSImage(data: data) else { return }
+            artwork = image
+            tint = Self.averageColor(image)
         }
+    }
+
+    /// Average colour of an image, brightened a little so dark covers still glow.
+    private static func averageColor(_ image: NSImage) -> Color? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let input = CIImage(cgImage: cg)
+        guard let avg = CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: input, kCIInputExtentKey: CIVector(cgRect: input.extent)])?.outputImage else { return nil }
+        var px = [UInt8](repeating: 0, count: 4)
+        CIContext().render(avg, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        let ns = NSColor(srgbRed: CGFloat(px[0]) / 255, green: CGFloat(px[1]) / 255, blue: CGFloat(px[2]) / 255, alpha: 1)
+        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
+        ns.getHue(&hue, saturation: &sat, brightness: &bri, alpha: &a)
+        return Color(hue: hue, saturation: min(1, sat * 1.25), brightness: max(0.55, bri))
+    }
+
+    /// Play/pause, or open Spotify and start playing if it isn't running.
+    func playPause() {
+        if running { send("playpause") } else { send("play") }
     }
 
     func send(_ command: String) {
-        guard let p = player else { return }
         Task {
-            _ = await Self.osascript("tell application \"\(p.rawValue)\" to \(command)")
+            _ = await Self.osascript("tell application \"Spotify\" to \(command)")
             try? await Task.sleep(for: .milliseconds(300))
             poll()
         }
     }
 
-    /// Fields, one per line: state, title, artist, position, duration, track key, artwork (URL or file).
-    private static func query(_ p: Player) -> String {
-        switch p {
-        case .spotify:
-            return """
-            tell application "Spotify"
-              if player state is stopped then return "stopped"
-              set t to current track
-              return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & (duration of t as text) & linefeed & (id of t) & linefeed & (artwork url of t)
-            end tell
-            """
-        case .music:
-            let art = NSTemporaryDirectory() + "dockoverlay-art"
-            return """
-            tell application "Music"
-              if player state is stopped then return "stopped"
-              set t to current track
-              set out to (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & (duration of t as text) & linefeed & (persistent ID of t)
-              set raw to missing value
-              try
-                set raw to raw data of artwork 1 of t
-              end try
-            end tell
-            if raw is missing value then return out & linefeed & ""
-            set f to open for access (POSIX file "\(art)") with write permission
-            set eof f to 0
-            write raw to f
-            close access f
-            return out & linefeed & "\(art)"
-            """
-        }
-    }
+    /// Fields, one per line: state, title, artist, position, duration, track id, artwork URL.
+    private static let query = """
+    tell application "Spotify"
+      if player state is stopped then return "stopped"
+      set t to current track
+      return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & (duration of t as text) & linefeed & (id of t) & linefeed & (artwork url of t)
+    end tell
+    """
 
     enum Result { case success(String), failure(String) }
 
@@ -155,12 +146,11 @@ final class NowPlaying: ObservableObject {
 struct NowPlayingDetail: View {
     @ObservedObject var np: NowPlaying
     var body: some View {
-        DetailCard(title: np.player.map { "Now Playing · \($0.rawValue)" } ?? "Now Playing",
-                   action: ("Open \(np.player?.rawValue ?? "Music")", { Apps.open(np.player?.bundleID ?? "com.apple.Music") })) {
+        DetailCard(title: "Now Playing · Spotify", action: ("Open Spotify", { Apps.open(NowPlaying.bundleID) })) {
             HStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(LinearGradient(colors: [.pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .fill(SpotifyArt.gradient)
                     if let image = np.artwork {
                         Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                     } else {
@@ -172,7 +162,7 @@ struct NowPlayingDetail: View {
                 .shadow(radius: 6, y: 3)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Marquee(text: np.title.isEmpty ? (np.error ?? "Nothing playing") : np.title,
+                    Marquee(text: np.title.isEmpty ? (np.error ?? (np.running ? "Nothing playing" : "Spotify isn't open")) : np.title,
                             font: .system(size: 15, weight: .semibold), color: .primary).id(np.title)
                     if !np.artist.isEmpty {
                         Marquee(text: np.artist, font: .system(size: 13), color: .secondary).id(np.artist)
@@ -190,11 +180,10 @@ struct NowPlayingDetail: View {
             HStack(spacing: 34) {
                 Spacer()
                 button("backward.fill", 18) { np.send("previous track") }
-                button(np.playing ? "pause.fill" : "play.fill", 26) { np.send("playpause") }
+                button(np.playing ? "pause.fill" : "play.fill", 26) { np.playPause() }
                 button("forward.fill", 18) { np.send("next track") }
                 Spacer()
             }
-            .disabled(np.player == nil)
         }
     }
 
@@ -208,5 +197,88 @@ struct NowPlayingDetail: View {
     static func time(_ t: Double) -> String {
         let t = max(0, Int(t))
         return String(format: "%d:%02d", t / 60, t % 60)
+    }
+}
+
+/// Spotify-green placeholder for when there's no album art.
+enum SpotifyArt {
+    static let gradient = LinearGradient(colors: [Color(red: 0.12, green: 0.84, blue: 0.38), Color(red: 0.05, green: 0.45, blue: 0.22)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
+/// Three little bars that bounce while music plays. Core Animation runs them, so they cost
+/// Dockyard nothing per frame; they rest as short bars when paused.
+struct EqualizerBars: NSViewRepresentable {
+    let playing: Bool
+    var color: NSColor = .white
+
+    func makeNSView(context: Context) -> EqualizerView { EqualizerView() }
+    func updateNSView(_ v: EqualizerView, context: Context) {
+        v.update(playing: playing && !context.environment.cardAnimationsPaused, color: color)
+    }
+}
+
+final class EqualizerView: NSView {
+    private var bars: [CALayer] = []
+    private var playing: Bool?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        build()
+    }
+
+    func update(playing: Bool, color: NSColor) {
+        bars.forEach { $0.backgroundColor = color.cgColor }
+        guard playing != self.playing else { return }
+        self.playing = playing
+        animate()
+    }
+
+    private func build() {
+        guard let root = layer, bounds.width > 0 else { return }
+        bars.forEach { $0.removeFromSuperlayer() }
+        let n = 3, gap = bounds.width * 0.2
+        let w = (bounds.width - gap * CGFloat(n - 1)) / CGFloat(n)
+        bars = (0..<n).map { i in
+            let bar = CALayer()
+            bar.anchorPoint = CGPoint(x: 0.5, y: 0)
+            bar.bounds = CGRect(x: 0, y: 0, width: w, height: bounds.height)
+            bar.position = CGPoint(x: CGFloat(i) * (w + gap) + w / 2, y: 0)
+            bar.cornerRadius = w / 2
+            bar.backgroundColor = NSColor.white.cgColor
+            root.addSublayer(bar)
+            return bar
+        }
+        let was = playing
+        playing = nil
+        update(playing: was ?? false, color: NSColor(cgColor: bars.first?.backgroundColor ?? NSColor.white.cgColor) ?? .white)
+    }
+
+    private func animate() {
+        for (i, bar) in bars.enumerated() {
+            bar.removeAllAnimations()
+            if playing == true {
+                let a = CABasicAnimation(keyPath: "transform.scale.y")
+                a.fromValue = 0.25
+                a.toValue = 1
+                a.duration = [0.42, 0.31, 0.53][i % 3]
+                a.autoreverses = true
+                a.repeatCount = .infinity
+                a.timeOffset = Double(i) * 0.17
+                a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+                bar.add(a, forKey: "eq")
+            } else {
+                bar.transform = CATransform3DMakeScale(1, 0.25, 1)
+            }
+        }
+        if playing == true { bars.forEach { $0.transform = CATransform3DIdentity } }
     }
 }

@@ -29,6 +29,9 @@ final class DockUIState: ObservableObject {
 final class DockController {
     private let panel: DockPanel
     private var contentSize = CGSize(width: 600, height: 90)
+    /// Window width: at least the bar's, and wider while the bar animates smaller.
+    private var windowWidth: CGFloat = 0
+    private var shrinkWork: DispatchWorkItem?
     private var isHidden = false
     private var manuallyHidden = false
     private var lastInside = Date()
@@ -121,12 +124,29 @@ final class DockController {
         NSScreen.screens.first ?? NSScreen.main
     }
 
+    /// The bar's natural size changed (an app opened, a card was added…). SwiftUI reports
+    /// the final size at once, then animates the bar towards it; the bar is centred in the
+    /// window, so the window grows straight away and shrinks only after the animation,
+    /// and the bar never gets cut off or jumps.
     private func contentSizeChanged(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != contentSize else { return }
         contentSize = size
         fitToScreen()
-        layout(animated: false)
-        CardPopover.shared.position()
+        shrinkWork?.cancel()
+        if size.width >= windowWidth || size.height != panel.frame.height {
+            windowWidth = max(windowWidth, size.width)
+            layout(animated: false)
+        }
+        if size.width < windowWidth {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.windowWidth = self.contentSize.width
+                self.layout(animated: false)
+            }
+            shrinkWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { CardPopover.shared.position() }
     }
 
     /// Shrinks everything (or grows it back) so the bar fits the screen width. Sizes scale
@@ -143,9 +163,10 @@ final class DockController {
 
     private func targetFrame() -> NSRect {
         guard let sf = screen?.frame else { return panel.frame }
-        let x = (sf.midX - contentSize.width / 2).rounded()
+        let width = max(windowWidth, contentSize.width).rounded(.up)
+        let x = (sf.midX - width / 2).rounded()
         let y = isHidden ? sf.minY - contentSize.height + 1 : sf.minY
-        return NSRect(x: x, y: y, width: contentSize.width, height: contentSize.height)
+        return NSRect(x: x, y: y, width: width, height: contentSize.height)
     }
 
     private func layout(animated: Bool) {
@@ -162,16 +183,53 @@ final class DockController {
         }
     }
 
+    /// The bar's area on screen (the window can be wider while the bar shrinks).
+    private var barFrame: NSRect {
+        let f = panel.frame
+        return NSRect(x: f.midX - contentSize.width / 2, y: f.minY, width: contentSize.width, height: f.height)
+    }
+
     private func tickPointer() {
+        CardPopover.shared.watchPointer()
         let state = DockUIState.shared
-        let near = !isHidden && (panel.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) || state.popoverOpen || state.dragging)
+        let near = !isHidden && (barFrame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) || state.popoverOpen || state.dragging)
         if near != state.pointerNear { state.pointerNear = near }
+    }
+
+    private var covered = false
+    private var lastCoverCheck = Date.distantPast
+
+    /// True when the frontmost app has a window over the bar's spot, like a full-screen or
+    /// maximised window. Window bounds don't need Screen Recording permission.
+    private func activeWindowCoversBar() -> Bool {
+        guard let sf = screen?.frame, let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        // Window bounds are top-left based, measured from the top of the main screen.
+        let mainHeight = NSScreen.screens.first?.frame.height ?? sf.height
+        let bar = barFrame
+        let spot = CGRect(x: bar.minX, y: mainHeight - (sf.minY + contentSize.height), width: bar.width, height: contentSize.height)
+        for w in list {
+            guard (w[kCGWindowOwnerPID as String] as? Int32) == front.processIdentifier,
+                  (w[kCGWindowLayer as String] as? Int) == 0,
+                  let dict = w[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: dict as CFDictionary),
+                  r.width > 200, r.height > 200 else { continue }
+            if r.intersects(spot.insetBy(dx: 0, dy: 4)) { return true }
+        }
+        return false
     }
 
     private func tickAutohide() {
         tickPointer()
         guard !manuallyHidden else { return }
-        guard ConfigStore.shared.config.autohide else {
+        let config = ConfigStore.shared.config
+        if config.hideWhenCovered, Date().timeIntervalSince(lastCoverCheck) > 0.4 {
+            lastCoverCheck = Date()
+            covered = activeWindowCoversBar()
+        }
+        guard config.autohide || (config.hideWhenCovered && covered) else {
             if isHidden { isHidden = false; layout(animated: true) }
             return
         }
@@ -186,7 +244,7 @@ final class DockController {
                 layout(animated: true)
             }
         } else {
-            let inside = panel.frame.insetBy(dx: -8, dy: -8).contains(mouse)
+            let inside = barFrame.insetBy(dx: -8, dy: -8).contains(mouse)
                 || DockUIState.shared.popoverOpen || DockUIState.shared.dragging
             if inside {
                 lastInside = Date()

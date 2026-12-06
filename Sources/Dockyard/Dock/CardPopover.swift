@@ -14,6 +14,7 @@ final class CardPopover {
     private var overCard: WidgetKind?
     private var overWindow = false
     private var pending: DispatchWorkItem?
+    private var lastNear = Date()
     private var clickMonitor: Any?
 
     private let panel: NSPanel = {
@@ -24,6 +25,7 @@ final class CardPopover {
         p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 3)
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.hidesOnDeactivate = false
+        p.appearance = NSAppearance(named: .darkAqua)   // same dark look in light mode
         return p
     }()
 
@@ -33,7 +35,8 @@ final class CardPopover {
         if inside { overCard = kind } else if overCard == kind { overCard = nil }
         guard !DockUIState.shared.dragging else { return }
         if inside {
-            if self.kind != kind, !pinned { schedule(0.35) { $0.show(kind) } }
+            // Don't pop up under a pointer that's just resting there while you type.
+            if self.kind != kind, !pinned, Self.sinceLastKey > 1 { schedule(0.35) { $0.show(kind) } }
             else { pending?.cancel() }
         } else {
             schedule(0.3) { $0.hideIfLeft() }
@@ -63,7 +66,8 @@ final class CardPopover {
         pending?.cancel()
         pinned = false
         let content = CardDetail(kind: kind)
-            .background(Frosted())
+            .background(Frosted().overlay(Color(white: 0.05).opacity(0.6)))
+            .environment(\.colorScheme, .dark)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
             .onHover { inside in
@@ -77,6 +81,7 @@ final class CardPopover {
         host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
         self.kind = kind
+        lastNear = Date()
         position()
         panel.orderFrontRegardless()
         DockUIState.shared.popoverOpen = true
@@ -99,6 +104,42 @@ final class CardPopover {
         let x = min(max(midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
         let cardTop = dock.frame.maxY - card.minY
         panel.setFrame(NSRect(x: x.rounded(), y: (cardTop + 12).rounded(), width: size.width, height: size.height), display: true)
+    }
+
+    /// Safety net, run by the dock's 0.1 s timer: hover events can go missing (for example
+    /// when Apple's Dock window sits over the bar), so an unpinned mini window also closes
+    /// once the pointer has been off both the card and the mini window for 0.4 s.
+    /// Seconds since any key was pressed anywhere. Reading the idle time needs no
+    /// permission, unlike watching the keys themselves.
+    private static var sinceLastKey: Double {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+    }
+
+    func watchPointer() {
+        // Typing closes the mini window (pinned ones too), so it never sits over your text.
+        if kind != nil, Self.sinceLastKey < 0.3 { hide(force: true); return }
+        // Content that loads after opening (habits, battery health, reminders) can grow the
+        // mini window; follow it so nothing gets clipped.
+        if kind != nil, let host = panel.contentView {
+            let fit = host.fittingSize, now = panel.frame.size
+            if abs(fit.width - now.width) > 0.5 || abs(fit.height - now.height) > 0.5 { position() }
+        }
+        guard let kind, !pinned, let dock = dockPanel else { return }
+        let m = NSEvent.mouseLocation
+        var near = panel.frame.insetBy(dx: -6, dy: -6).contains(m)
+        if let card = DockDrag.shared.frames[.card(kind)] {
+            let rect = CGRect(x: dock.frame.minX + card.minX, y: dock.frame.maxY - card.maxY, width: card.width, height: card.height)
+            // Include the gap between the card and the mini window.
+            near = near || rect.union(CGRect(x: rect.minX, y: rect.maxY, width: rect.width, height: panel.frame.minY - rect.maxY)).contains(m)
+        }
+        if near { lastNear = Date() } else if Date().timeIntervalSince(lastNear) > 0.4 { hide(force: true) }
+    }
+
+    /// Debug aid: renders the open mini window to a PNG (the frost renders flat).
+    func snapshot(to path: String) {
+        guard let view = panel.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
     func hide(force: Bool = false) {

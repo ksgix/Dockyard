@@ -142,7 +142,19 @@ struct Heatmap: View {
             for (i, day) in shown.enumerated() {
                 let k = i + start
                 let rect = CGRect(x: x0 + CGFloat(k / rows) * (cell + gap), y: CGFloat(k % rows) * (cell + gap), width: cell, height: cell)
-                g.fill(Path(roundedRect: rect, cornerRadius: cell * 0.25), with: .color(Self.color(day.level)))
+                let path = Path(roundedRect: rect, cornerRadius: cell * 0.25)
+                if i == shown.count - 1, day.level > 0 {
+                    // Today glows when there's something on it.
+                    var glow = g
+                    glow.addFilter(.shadow(color: Self.color(4).opacity(0.9), radius: cell * 0.8))
+                    glow.fill(path, with: .color(Self.color(day.level)))
+                } else {
+                    g.fill(path, with: .color(Self.color(day.level)))
+                }
+                if i == shown.count - 1 {
+                    g.stroke(Path(roundedRect: rect.insetBy(dx: -0.5, dy: -0.5), cornerRadius: cell * 0.3),
+                             with: .color(.white.opacity(0.55)), lineWidth: max(0.5, cell * 0.12))
+                }
             }
         }
     }

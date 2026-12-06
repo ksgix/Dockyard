@@ -52,7 +52,9 @@ if [[ $INSTALL == 1 ]]; then
   if [[ $SANDBOX == 1 ]]; then
     echo "The sandbox build isn't installed; run it from build/." >&2
   else
-    pkill -f "/Dockyard.app/Contents/MacOS/Dockyard" 2>/dev/null || true
+    # Quit the installed copy (by process name: a -f pattern can match the calling shell).
+    pkill -x Dockyard 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x Dockyard >/dev/null || break; sleep 0.3; done
     rm -rf /Applications/Dockyard.app
     cp -R "$APP" /Applications/
     echo "Installed to /Applications/Dockyard.app"

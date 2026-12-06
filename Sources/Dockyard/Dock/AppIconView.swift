@@ -19,12 +19,12 @@ struct AppIconView: View {
             .frame(width: size, height: size)
             .scaleEffect(hovering ? 1.1 : 1, anchor: .bottom)
             .offset(y: bounce ? -12 : 0)
-            // The running dot hangs below the icon, so icons and cards share a centre line.
+            // The running dot sits under the icon, in the bar's bottom margin.
             .overlay(alignment: .bottom) {
                 Circle()
                     .fill(Color.white.opacity(isRunning ? 0.8 : 0))
-                    .frame(width: 4, height: 4)
-                    .offset(y: 8)
+                    .frame(width: 3.5, height: 3.5)
+                    .offset(y: 5)
             }
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
             .contentShape(Rectangle())
@@ -55,6 +55,16 @@ struct AppIconView: View {
             Button("Keep in Dock") { apps.pin(app.id) }
         }
         Button("Show in Finder") { apps.reveal(app) }
+        Divider()
+        Menu("Icon Colour") {
+            let own = store.config.appIconColors[app.id]
+            IconColorChoices(current: own ?? "", followsAll: own == nil) { apps.setColor($0, for: app.id) }
+            Divider()
+            Button("Custom Image…") { apps.chooseIcon(for: app) }
+            if apps.hasCustomIcon(app.id) {
+                Button("Remove Custom Image") { apps.resetIcon(for: app) }
+            }
+        }
         if isRunning {
             Divider()
             Button("Hide") { apps.hide(app) }
@@ -75,6 +85,33 @@ private struct PinnedDrag: ViewModifier {
             content.dockItem(.app(app.id)) { AnyView(image.frame(width: size, height: size)) }
         } else {
             content
+        }
+    }
+}
+
+/// The colour choices in the icon menus. `pick(nil)` means "same as all apps".
+struct IconColorChoices: View {
+    let current: String
+    /// Show and tick the "Same as All Apps" item (per-app menus only).
+    var followsAll: Bool? = nil
+    let pick: (String?) -> Void
+
+    var body: some View {
+        if let followsAll {
+            item("Same as All Apps", on: followsAll) { pick(nil) }
+            Divider()
+        }
+        item("Original", on: followsAll != true && current.isEmpty) { pick("") }
+        item("Monochrome", on: followsAll != true && current == "mono") { pick("mono") }
+        Divider()
+        ForEach(AppsModel.tints, id: \.hex) { t in
+            item(t.name, on: followsAll != true && current == t.hex) { pick(t.hex) }
+        }
+    }
+
+    private func item(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if on { Label(title, systemImage: "checkmark") } else { Text(title) }
         }
     }
 }

@@ -94,7 +94,10 @@ struct ScreenTimeDetail: View {
     @ObservedObject var st: ScreenTime
     var body: some View {
         let top = st.top
-        DetailCard(title: "Screen Time · Today") {
+        DetailCard(title: "Battery") {
+            BatterySection(battery: Battery.shared)
+            Divider().opacity(0.5)
+            Text("Screen Time · Today").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
             Text(st.total.durationText).font(.system(size: 30, weight: .bold, design: .rounded))
             UsageBar(parts: ScreenTime.parts(top)).frame(height: 7)
             VStack(spacing: 7) {
@@ -111,5 +114,42 @@ struct ScreenTimeDetail: View {
             Text("Counted by Dockyard while it runs (macOS doesn't share its own Screen Time).")
                 .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// Level, what's next, and the battery's condition, in the Screen Time mini window.
+private struct BatterySection: View {
+    @ObservedObject var battery: Battery
+    @State private var health = Battery.health()
+
+    var body: some View {
+        if battery.present {
+            HStack(spacing: 14) {
+                BatteryGlyph(level: battery.level, color: battery.color, plugged: battery.pluggedIn)
+                    .frame(width: 70, height: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(battery.percentText).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText(value: battery.level))
+                    Text(battery.statusText).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            VStack(spacing: 6) {
+                row("Power source", battery.pluggedIn ? "Power adapter" : "Battery")
+                if let p = health.percent { row("Maximum capacity", "\(p)%") }
+                if let c = health.cycles { row("Cycle count", "\(c)") }
+                row("Low Power Mode", battery.lowPowerMode ? "On" : "Off")
+            }
+        } else {
+            Text("This Mac runs on a power adapter.").font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Text(value).monospacedDigit()
+        }
+        .font(.system(size: 12))
     }
 }

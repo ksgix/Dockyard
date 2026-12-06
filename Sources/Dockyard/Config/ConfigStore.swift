@@ -3,45 +3,43 @@ import Combine
 
 /// The cards that sit next to the apps, in the order of the reference design.
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case clock, weather, folder, habits, nowplaying, github, reminders, screentime
+    case weather, folder, habits, nowplaying, github, reminders, screentime
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .clock: "Clock"
         case .weather: "Weather"
         case .folder: "App Folder"
         case .habits: "TickTick Habits"
         case .nowplaying: "Now Playing"
         case .github: "GitHub"
         case .reminders: "Reminders"
-        case .screentime: "Screen Time"
+        case .screentime: "Screen Time & Battery"
         }
     }
 
     var symbol: String {
         switch self {
-        case .clock: "clock"
         case .weather: "cloud.sun.fill"
         case .folder: "square.grid.2x2"
-        case .habits: "circle.dashed"
+        case .habits: "square.grid.3x3.square"
         case .nowplaying: "play.circle"
         case .github: "square.grid.3x3.fill"
         case .reminders: "checklist"
-        case .screentime: "hourglass"
+        case .screentime: "battery.75percent"
         }
     }
 
     /// Card width as a multiple of the card height.
     var aspect: Double {
         switch self {
-        case .clock: 1.3
-        case .weather: 2.05
-        case .folder, .habits, .screentime: 1
-        case .nowplaying: 2.2
-        case .github: 1.9
-        case .reminders: 1.6
+        case .weather: 3.1
+        case .folder: 1
+        case .screentime: 2.3
+        case .nowplaying: 3.7
+        case .github, .habits: 2.9
+        case .reminders: 2.9
         }
     }
 }
@@ -57,6 +55,13 @@ struct DockConfig: Codable, Equatable {
     var widgets: [WidgetEntry] = WidgetKind.allCases.map { WidgetEntry(kind: $0, enabled: true) }
     var iconSize: Double = 52
     var autohide = false
+    /// Slide away while the active window reaches down to where the bar sits (full-screen
+    /// and maximised windows), and come back when the pointer touches the bottom edge.
+    var hideWhenCovered = true
+    /// Icon colour for every app: "" original, "mono", or a tint colour as "#RRGGBB".
+    var iconColor = ""
+    /// Per-app icon colours (bundle ID → same values), overriding `iconColor`.
+    var appIconColors: [String: String] = [:]
     var showRunningApps = true
     var hideSystemDock = false
 
@@ -74,8 +79,8 @@ struct DockConfig: Codable, Equatable {
     /// Daily screen time goal in hours: the ring is full when you reach it.
     var screenTimeGoalHours = 4.0
 
-    /// Cards are this much taller than app icons.
-    var cardHeight: Double { (iconSize * 1.7).rounded() }
+    /// Cards are as tall as the app icons and grow sideways, so the bar stays low like Apple's Dock.
+    var cardHeight: Double { iconSize.rounded() }
 
     static let defaultPinned = [
         "com.apple.finder",

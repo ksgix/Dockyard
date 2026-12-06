@@ -39,17 +39,16 @@ final class RemindersStore: ObservableObject {
         guard status == .fullAccess else { error = "Allow Reminders access"; items = []; return }
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
+                Task { @MainActor in
+                    self?.refresh()
+                    if let m = self?.shownMonth { self?.loadMonth(m) }
+                }
             }
         }
         let end = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)
         store.fetchReminders(matching: predicate) { [weak self] reminders in
-            let items = (reminders ?? []).map { r in
-                Item(id: r.calendarItemIdentifier, title: r.title ?? "",
-                     due: r.dueDateComponents?.date ?? r.dueDateComponents.flatMap { Calendar.current.date(from: $0) },
-                     color: Color(nsColor: r.calendar?.color ?? .systemOrange))
-            }
+            let items = (reminders ?? []).compactMap(Self.item)
             .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
             Task { @MainActor in
                 self?.items = items
@@ -58,28 +57,72 @@ final class RemindersStore: ObservableObject {
         }
     }
 
+    /// Incomplete reminders due in the month being shown in the mini window, by day.
+    @Published var byDay: [Date: [Item]] = [:]
+    private var shownMonth: Date?
+
+    func loadMonth(_ month: Date) {
+        shownMonth = month
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
+              let range = Calendar.current.dateInterval(of: .month, for: month) else { byDay = [:]; return }
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: range.start, ending: range.end, calendars: nil)
+        store.fetchReminders(matching: predicate) { [weak self] reminders in
+            var out: [Date: [Item]] = [:]
+            for r in reminders ?? [] {
+                guard let item = Self.item(r), let due = item.due else { continue }
+                out[Calendar.current.startOfDay(for: due), default: []].append(item)
+            }
+            Task { @MainActor in
+                guard let self, self.shownMonth == month else { return }
+                self.byDay = out.mapValues { $0.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) } }
+            }
+        }
+    }
+
+    nonisolated private static func item(_ r: EKReminder) -> Item? {
+        Item(id: r.calendarItemIdentifier, title: r.title ?? "",
+             due: r.dueDateComponents.flatMap { $0.date ?? Calendar.current.date(from: $0) },
+             color: Color(nsColor: r.calendar?.color ?? .systemOrange))
+    }
+
     func complete(_ item: Item) {
         guard let r = store.calendarItem(withIdentifier: item.id) as? EKReminder else { return }
         r.isCompleted = true
         try? store.save(r, commit: true)
         items.removeAll { $0.id == item.id }
+        for key in byDay.keys { byDay[key]?.removeAll { $0.id == item.id } }
     }
 }
 
+/// The mini window: a month calendar with a dot on days that have reminders, and the
+/// reminders for the chosen day below it (today includes anything overdue).
 struct RemindersDetail: View {
     @ObservedObject var r: RemindersStore
+    @State private var month = Calendar.current.dateInterval(of: .month, for: Date())!.start
+    @State private var selected = Calendar.current.startOfDay(for: Date())
+
     var body: some View {
-        DetailCard(title: "Reminders · Today", action: ("Open Reminders", { Apps.open("com.apple.reminders") })) {
+        let cal = Calendar.current
+        let isToday = cal.isDateInToday(selected)
+        let list = isToday ? r.items : (r.byDay[selected] ?? [])
+        DetailCard(title: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()),
+                   action: ("Open Reminders", { Apps.open("com.apple.reminders") })) {
+            MonthView(month: $month, selected: $selected, marks: r.byDay.compactMapValues { $0.first?.color })
+                .frame(width: 236)
+            Divider().opacity(0.5)
+            Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
             if let e = r.error {
                 Text(e == "Allow Reminders access" ? "Allow Reminders access in System Settings → Privacy & Security → Reminders." : e)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
-            } else if r.items.isEmpty {
-                Label("Nothing due today", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.green)
+            } else if list.isEmpty {
+                Label(isToday ? "Nothing due today" : "Nothing due", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(isToday ? .green : .secondary)
             }
-            ForEach(r.items.prefix(8)) { item in
+            ForEach(list.prefix(6)) { item in
                 HStack(spacing: 10) {
                     Button { r.complete(item) } label: {
-                        Image(systemName: "circle").font(.system(size: 16)).foregroundStyle(item.color)
+                        Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(item.color)
                     }
                     .buttonStyle(.plain)
                     VStack(alignment: .leading, spacing: 1) {
@@ -92,9 +135,11 @@ struct RemindersDetail: View {
                     }
                 }
             }
-            if r.items.count > 8 {
-                Text("+\(r.items.count - 8) more").font(.system(size: 11)).foregroundStyle(.secondary)
+            if list.count > 6 {
+                Text("+\(list.count - 6) more").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
+        .onAppear { r.loadMonth(month) }
+        .onChange(of: month) { _, m in r.loadMonth(m) }
     }
 }

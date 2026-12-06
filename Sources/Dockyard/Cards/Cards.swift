@@ -54,7 +54,6 @@ struct CardFace: View {
     var body: some View {
         Group {
             switch kind {
-            case .clock: ClockCard(h: h)
             case .weather: WeatherCard(w: cards.weather, h: h)
             case .folder: FolderCard(h: h)
             case .habits: HabitsCard(model: cards.habits, h: h)
@@ -78,7 +77,6 @@ struct CardDetail: View {
 
     var body: some View {
         switch kind {
-        case .clock: ClockDetail()
         case .weather: WeatherDetail(w: cards.weather)
         case .folder: FolderDetail()
         case .habits: HabitsDetail(h: cards.habits)
@@ -90,88 +88,57 @@ struct CardDetail: View {
     }
 }
 
-// MARK: - Clock
-
-struct ClockCard: View {
-    let h: CGFloat
-    var body: some View {
-        TimelineView(.everyMinute) { ctx in
-            VStack(spacing: h * 0.03) {
-                Text(ctx.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
-                    .font(.system(size: h * 0.33, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(.white)
-                Text(ctx.date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                    .font(.system(size: h * 0.135, weight: .medium))
-                    .foregroundStyle(CardStyle.secondary)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding(.horizontal, h * 0.08)
-        }
-    }
-}
-
-struct ClockDetail: View {
-    var body: some View {
-        DetailCard(title: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()),
-                   action: ("Open Calendar", { Apps.open("com.apple.iCal") })) {
-            MonthView()
-        }
-    }
-}
-
 // MARK: - Weather
 
-/// Today on the left over the live sky, then the next three days.
+/// Cards are as tall as the app icons and grow sideways, so everything sits on one row.
+
+/// Today's temperature over the live sky, then the next three days.
 struct WeatherCard: View {
     @ObservedObject var w: Weather
     let h: CGFloat
-    @Environment(\.cardsLively) private var lively
 
     var body: some View {
         HStack(spacing: 0) {
-            today
-                .frame(width: h * 0.92)
+            today.frame(width: (h * 1.1).rounded())
             HStack(spacing: 0) {
                 ForEach(w.days.dropFirst().prefix(3)) { d in
-                    VStack(spacing: h * 0.06) {
+                    VStack(spacing: 0) {
                         Text(d.date.formatted(.dateTime.weekday(.abbreviated)))
-                            .font(.system(size: h * 0.12, weight: .medium)).foregroundStyle(CardStyle.secondary)
+                            .font(.system(size: CardStyle.text(h, 0.2, min: 8.5), weight: .medium)).foregroundStyle(CardStyle.secondary)
                         Image(systemName: d.sky.symbol(isDay: true)).symbolRenderingMode(.multicolor)
-                            .font(.system(size: h * 0.19)).frame(height: h * 0.22)
+                            .font(.system(size: CardStyle.text(h, 0.26, min: 10))).frame(height: h * 0.32)
                         Text("\(Int(d.high.rounded()))°")
-                            .font(.system(size: h * 0.14, weight: .semibold)).foregroundStyle(.white)
+                            .font(.system(size: CardStyle.text(h, 0.24, min: 9.5), weight: .semibold)).monospacedDigit().foregroundStyle(.white)
                     }
                     .frame(maxWidth: .infinity)
                 }
                 if w.days.count < 2 {
-                    Text(w.error ?? "Loading…").font(.system(size: h * 0.12)).foregroundStyle(CardStyle.secondary)
+                    Text(w.error ?? "Loading…").font(.system(size: CardStyle.text(h, 0.2))).foregroundStyle(CardStyle.secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.trailing, h * 0.06)
+            .padding(.trailing, h * 0.08)
         }
+        .lineLimit(1)
     }
 
+    /// Today's sky as its own little tile, with the temperature on it.
     private var today: some View {
-        ZStack(alignment: .bottomLeading) {
-            // The sky fades into the card, so rain, sun or stars play behind today's number.
-            SkyScene(sky: w.sky, isDay: w.isDay, sunX: 0.74, fps: lively ? 20 : SkyScene.idleFPS(w.sky))
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .opacity(0.9)
-            LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--")
-                    .font(.system(size: h * 0.34, weight: .semibold)).monospacedDigit()
-                Text("Today")
-                    .font(.system(size: h * 0.13, weight: .medium)).opacity(0.75)
-            }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
-            .padding(.leading, h * 0.14)
-            .padding(.bottom, h * 0.13)
+        let inset = (h * 0.09).rounded()
+        return ZStack(alignment: .bottomLeading) {
+            SkyScene(sky: w.sky, isDay: w.isDay, sunX: 0.7, corner: CardStyle.radius(h) - inset)
+            // A faint shade at the bottom keeps the number readable on bright clouds.
+            LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .center, endPoint: .bottom)
+                .clipShape(RoundedRectangle(cornerRadius: CardStyle.radius(h) - inset, style: .continuous))
+            Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--")
+                .font(.system(size: h * 0.4, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.35), radius: 1.5, y: 0.5)
+                .padding(.leading, h * 0.1)
+                .padding(.bottom, h * 0.06)
         }
+        .padding([.leading, .top, .bottom], inset)
+        .help("\(w.sky.label)\(w.city.isEmpty ? "" : " in \(w.city)")")
     }
 }
 
@@ -183,7 +150,7 @@ struct FolderCard: View {
 
     var body: some View {
         let apps = Array(Folder.apps.prefix(4))
-        let pad = h * 0.13, gap = h * 0.07
+        let pad = (h * 0.12).rounded(), gap = max(2, (h * 0.06).rounded())
         let cell = (h - 2 * pad - gap) / 2
         LazyVGrid(columns: [GridItem(.fixed(cell), spacing: gap), GridItem(.fixed(cell), spacing: gap)], spacing: gap) {
             ForEach(apps, id: \.self) { id in
@@ -200,47 +167,32 @@ struct FolderCard: View {
     }
 }
 
-// MARK: - Rings (habits, screen time)
+// MARK: - Screen time
 
-/// A big number in a progress ring, like the reference's "57" card.
+/// A number in a progress ring.
 struct RingCard: View {
     let progress: Double
     let value: String
-    let caption: String
     let color: Color
     let h: CGFloat
 
     var body: some View {
-        let line = h * 0.085
+        let line = max(2.5, h * 0.08)
         ZStack {
             Circle().stroke(Color.white.opacity(0.1), lineWidth: line)
             Circle().trim(from: 0, to: min(1, progress))
-                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(AngularGradient(colors: [color.opacity(0.55), color], center: .center,
+                                        startAngle: .degrees(0), endAngle: .degrees(360 * max(0.05, min(1, progress)))),
+                        style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .shadow(color: color.opacity(0.65), radius: line * 0.9)
                 .opacity(progress > 0.005 ? 1 : 0)   // no lone dot at zero
                 .animation(.easeOut(duration: 0.6), value: progress)
-            VStack(spacing: 0) {
-                Text(value).font(.system(size: h * 0.25, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-                    .minimumScaleFactor(0.5)
-                Text(caption).font(.system(size: h * 0.095, weight: .medium)).foregroundStyle(CardStyle.secondary)
-            }
-            .lineLimit(1)
-            .padding(.horizontal, line * 1.6)
+            Text(value).font(.system(size: CardStyle.text(h, 0.24, min: 9), weight: .semibold)).monospacedDigit()
+                .foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.horizontal, line * 1.4)
         }
-        .padding(h * 0.14)
-    }
-}
-
-struct HabitsCard: View {
-    @ObservedObject var model: Habits
-    let h: CGFloat
-    var body: some View {
-        let total = model.habits.count
-        let pct = total > 0 ? Double(model.doneCount) / Double(total) : 0
-        RingCard(progress: pct,
-                 value: total > 0 ? "\(Int((pct * 100).rounded()))" : "–",
-                 caption: total > 0 ? "\(model.doneCount) of \(total)" : (model.error == nil ? "habits" : "TickTick"),
-                 color: CardStyle.green, h: h)
+        .padding(h * 0.12)
     }
 }
 
@@ -251,77 +203,243 @@ struct ScreenTimeCard: View {
     var body: some View {
         let goal = max(0.25, store.config.screenTimeGoalHours) * 3600
         let total = st.total
-        let (value, unit) = total < 3600
-            ? ("\(total / 60)", "min")
-            : (String(format: "%.1f", Double(total) / 3600), "hours")
-        RingCard(progress: Double(total) / goal, value: value, caption: unit,
-                 color: Double(total) > goal ? .orange : Color(red: 0.25, green: 0.6, blue: 1), h: h)
+        let value = total < 3600 ? "\(total / 60)m" : String(format: "%.1fh", Double(total) / 3600)
+        HStack(spacing: 0) {
+            RingCard(progress: Double(total) / goal, value: value,
+                     color: Double(total) > goal ? .orange : Color(red: 0.25, green: 0.6, blue: 1), h: h)
+                .frame(width: h)
+            BatteryPart(battery: battery, h: h)
+            Spacer(minLength: 0)
+        }
+    }
+    @ObservedObject private var battery = Battery.shared
+}
+
+/// The battery half of the Screen Time card: level, a battery that fills, and what's next.
+private struct BatteryPart: View {
+    @ObservedObject var battery: Battery
+    let h: CGFloat
+    var body: some View {
+        VStack(alignment: .leading, spacing: h * 0.04) {
+            if battery.present {
+                Text(battery.percentText)
+                    .font(.system(size: CardStyle.text(h, 0.27, min: 10), weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(battery.level <= 0.2 && !battery.charging ? battery.color : .white)
+                    .contentTransition(.numericText(value: battery.level))
+                    .animation(.easeOut(duration: 0.4), value: battery.level)
+                BatteryGlyph(level: battery.level, color: battery.color, plugged: battery.pluggedIn)
+                    .frame(width: h * 0.62, height: h * 0.25)
+                Text(battery.full ? "Charged" : battery.charging ? (battery.minutesLeft.map { Battery.minutes($0) + " to full" } ?? "Charging")
+                     : battery.minutesLeft.map { Battery.minutes($0) + " left" } ?? (battery.pluggedIn ? "Plugged in" : "On battery"))
+                    .font(.system(size: CardStyle.text(h, 0.17, min: 8), weight: .medium))
+                    .foregroundStyle(CardStyle.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            } else {
+                Image(systemName: "powerplug.fill").font(.system(size: h * 0.3)).foregroundStyle(CardStyle.secondary)
+                Text("Power adapter").font(.system(size: CardStyle.text(h, 0.17, min: 8))).foregroundStyle(CardStyle.secondary)
+            }
+        }
+        .padding(.leading, h * 0.02)
+        .padding(.trailing, h * 0.14)
+    }
+}
+
+// MARK: - Contribution cards (GitHub, habits)
+
+/// A big number with a short label, beside a contribution graph.
+struct GraphCard<Badge: View>: View {
+    let value: String
+    let label: String
+    var valueColor: Color = .white
+    let days: [GitHub.Day]
+    let h: CGFloat
+    @ViewBuilder var badge: Badge
+
+    var body: some View {
+        HStack(spacing: h * 0.14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value).font(.system(size: h * 0.4, weight: .semibold)).monospacedDigit().foregroundStyle(valueColor)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 3) {
+                    Text(label).foregroundStyle(CardStyle.secondary)
+                    badge
+                }
+                .font(.system(size: CardStyle.text(h, 0.2, min: 8.5), weight: .medium))
+            }
+            .lineLimit(1)
+            .fixedSize()
+            Heatmap(days: days)
+        }
+        .padding(.horizontal, h * 0.16)
+        .padding(.vertical, h * 0.14)
+    }
+}
+
+struct GitHubCard: View {
+    @ObservedObject var gh: GitHub
+    let h: CGFloat
+
+    var body: some View {
+        if let e = gh.error, gh.days.isEmpty {
+            NoticeCard(symbol: "square.grid.3x3.fill", text: e, h: h)
+        } else {
+            GraphCard(value: "\(gh.today)", label: "today", days: gh.days, h: h) {
+                if let n = gh.notifications, n > 0 {
+                    Label("\(n)", systemImage: "bell.fill").labelStyle(.titleAndIcon).foregroundStyle(.orange)
+                } else if gh.streak > 0 {
+                    Label("\(gh.streak)", systemImage: "flame.fill").foregroundStyle(CardStyle.green)
+                }
+            }
+        }
+    }
+}
+
+/// TickTick habits as a contribution graph: how many of your habits you did each day.
+struct HabitsCard: View {
+    @ObservedObject var model: Habits
+    let h: CGFloat
+
+    var body: some View {
+        if let e = model.error, model.habits.isEmpty {
+            NoticeCard(symbol: "square.grid.3x3.square", text: e == "Connect TickTick" ? "TickTick" : e, h: h)
+        } else {
+            GraphCard(value: "\(model.doneCount)/\(model.habits.count)", label: "today", days: model.days, h: h) {
+                if model.streak > 0 {
+                    Label("\(model.streak)", systemImage: "flame.fill").foregroundStyle(CardStyle.green)
+                }
+            }
+        }
+    }
+}
+
+/// A card that has nothing to show yet: an icon and a word or two.
+struct NoticeCard: View {
+    let symbol: String
+    let text: String
+    let h: CGFloat
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.system(size: CardStyle.text(h, 0.24, min: 10), weight: .semibold))
+            .foregroundStyle(CardStyle.secondary)
+            .lineLimit(2)
+            .padding(.horizontal, h * 0.16)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 // MARK: - Now playing
 
+/// Album art at full height, title and artist over a thin progress line, and play/pause.
+/// The card glows with the cover's colour, and little bars bounce while it plays.
 struct NowPlayingCard: View {
     @ObservedObject var np: NowPlaying
     let h: CGFloat
+    @ObservedObject private var volume = SystemVolume.shared
+    /// True for a moment after the volume changes: the progress bar becomes a level meter.
+    @State private var showVolume = false
+    @State private var hideVolume: DispatchWorkItem?
 
     var body: some View {
-        let pad = h * 0.12
-        VStack(spacing: h * 0.065) {
-            HStack(spacing: h * 0.1) {
-                art
-                VStack(alignment: .leading, spacing: h * 0.015) {
-                    let title = np.title.isEmpty ? (np.error ?? "Not Playing") : np.title
-                    Marquee(text: title, font: .system(size: h * 0.135, weight: .semibold), color: .white).id(title)
-                    Marquee(text: np.artist.isEmpty ? (np.player?.rawValue ?? "Music") : np.artist,
-                            font: .system(size: h * 0.12, weight: .medium), color: CardStyle.secondary).id(np.artist)
+        HStack(spacing: h * 0.18) {
+            art
+            VStack(alignment: .leading, spacing: 1) {
+                let title = np.title.isEmpty ? (np.error ?? (np.running ? "Not Playing" : "Spotify")) : np.title
+                Marquee(text: title, font: .system(size: CardStyle.text(h, 0.25, min: 10), weight: .semibold), color: .white).id(title)
+                HStack(spacing: 4) {
+                    if np.running && !np.title.isEmpty {
+                        EqualizerBars(playing: np.playing, color: NSColor(np.tint ?? CardStyle.green))
+                            .frame(width: 9, height: 8)
+                    }
+                    Marquee(text: np.artist.isEmpty ? (np.running ? "Spotify" : "Press play") : np.artist,
+                            font: .system(size: CardStyle.text(h, 0.21, min: 9), weight: .medium), color: CardStyle.secondary).id(np.artist)
                 }
+                GeometryReader { g in
+                    Capsule().fill(Color.white.opacity(0.15))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.85)).frame(width: max(0, g.size.width * np.progress))
+                        }
+                }
+                .frame(height: 2.5)
+                .opacity(showVolume ? 0 : 1)
+                .overlay(alignment: .leading) {
+                    if showVolume { volumeMeter.transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .leading))) }
+                }
+                .padding(.top, 2)
             }
+            playButton
+        }
+        .padding(.trailing, h * 0.16)
+        .background(alignment: .leading) {
+            // The cover's colour spills into the card, and glows brighter while the volume moves.
+            let tint = np.tint ?? (showVolume ? .white : .clear)
+            LinearGradient(colors: [tint.opacity(showVolume ? 0.75 : 0.5), tint.opacity(showVolume ? 0.3 : 0.12), .clear],
+                           startPoint: .leading, endPoint: .trailing)
+                .animation(.easeInOut(duration: 0.8), value: np.tint)
+        }
+        .onChange(of: volume.changes) { volumeChanged() }
+    }
+
+    /// A speaker and a bar that fills to the new volume, in the cover's colour.
+    private var volumeMeter: some View {
+        let level = volume.muted ? 0 : CGFloat(volume.level)
+        let symbol = level == 0 ? "speaker.slash.fill"
+            : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+        let color = np.tint.map { Color(nsColor: NSColor($0).blended(withFraction: 0.35, of: .white) ?? .white) } ?? .white
+        return HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: CardStyle.text(h, 0.17, min: 8), weight: .bold))
+                .foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: CardStyle.text(h, 0.26, min: 12), alignment: .leading)
             GeometryReader { g in
-                Capsule().fill(Color.white.opacity(0.15))
+                Capsule().fill(Color.white.opacity(0.18))
                     .overlay(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.85)).frame(width: max(0, g.size.width * np.progress))
+                        Capsule().fill(color)
+                            .frame(width: max(4, g.size.width * level))
+                            .shadow(color: color.opacity(0.9), radius: 4)
                     }
             }
-            .frame(height: max(2, h * 0.035))
-            .animation(.linear(duration: 1), value: np.progress)
-            HStack(spacing: h * 0.14) {
-                round("backward.fill", h * 0.235, primary: false) { np.send("previous track") }
-                round(np.playing ? "pause.fill" : "play.fill", h * 0.27, primary: true) {
-                    np.player == nil ? Apps.open("com.apple.Music") : np.send("playpause")
-                }
-                round("forward.fill", h * 0.235, primary: false) { np.send("next track") }
-            }
+            .frame(height: 4)
         }
-        .padding(pad)
+        .frame(height: 10)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: level)
+    }
+
+    private func volumeChanged() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { showVolume = true }
+        hideVolume?.cancel()
+        let work = DispatchWorkItem { withAnimation(.easeOut(duration: 0.4)) { showVolume = false } }
+        hideVolume = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
     }
 
     private var art: some View {
-        let side = h * 0.34
-        return ZStack {
-            RoundedRectangle(cornerRadius: h * 0.07, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.3, blue: 0.45), Color(red: 0.98, green: 0.55, blue: 0.25)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        ZStack {
+            SpotifyArt.gradient
             if let image = np.artwork {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    .transition(.opacity)
             } else {
-                Image(systemName: "music.note").font(.system(size: side * 0.45, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "music.note").font(.system(size: h * 0.4, weight: .bold)).foregroundStyle(.white)
             }
         }
-        .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: h * 0.07, style: .continuous))
+        .frame(width: h, height: h)
+        .clipped()
+        .animation(.easeInOut(duration: 0.4), value: np.artwork)
     }
 
-    private func round(_ symbol: String, _ d: CGFloat, primary: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: d * 0.4, weight: .bold))
-                .foregroundStyle(primary ? Color.black : .white)
+    private var playButton: some View {
+        let d = (h * 0.6).rounded()
+        return Button { np.playPause() } label: {
+            Image(systemName: np.playing ? "pause.fill" : "play.fill")
+                .font(.system(size: d * 0.42, weight: .bold))
+                .foregroundStyle(.black)
                 .frame(width: d, height: d)
-                .background(Circle().fill(primary ? Color.white : Color.white.opacity(0.12)))
+                .background(Circle().fill(Color.white))
+                .shadow(color: (np.tint ?? .white).opacity(np.playing ? 0.7 : 0), radius: 6)
                 .contentShape(Circle())
         }
         .buttonStyle(PressScale())
+        .animation(.easeInOut(duration: 0.3), value: np.playing)
     }
 }
 
@@ -333,68 +451,50 @@ struct PressScale: ButtonStyle {
     }
 }
 
-// MARK: - GitHub
-
-struct GitHubCard: View {
-    @ObservedObject var gh: GitHub
-    let h: CGFloat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: h * 0.07) {
-            HStack(alignment: .firstTextBaseline, spacing: h * 0.05) {
-                if let e = gh.error, gh.days.isEmpty {
-                    Text(e).font(.system(size: h * 0.12, weight: .medium)).foregroundStyle(CardStyle.secondary).lineLimit(2)
-                } else {
-                    Text("\(gh.today)").font(.system(size: h * 0.24, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-                    Text("today").font(.system(size: h * 0.12, weight: .medium)).foregroundStyle(CardStyle.secondary)
-                    Spacer(minLength: 0)
-                    if let n = gh.notifications, n > 0 {
-                        Label("\(n)", systemImage: "bell.fill").font(.system(size: h * 0.11, weight: .semibold)).foregroundStyle(.orange)
-                    } else if gh.streak > 0 {
-                        Label("\(gh.streak)d", systemImage: "flame.fill").font(.system(size: h * 0.11, weight: .semibold))
-                            .foregroundStyle(CardStyle.green)
-                    }
-                }
-            }
-            .lineLimit(1)
-            Heatmap(days: gh.days)
-        }
-        .padding(h * 0.12)
-    }
-}
-
 // MARK: - Reminders
 
+/// Today's date, like the Calendar icon, beside what's due.
 struct RemindersCard: View {
     @ObservedObject var r: RemindersStore
     let h: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: h * 0.05) {
-            HStack(alignment: .firstTextBaseline, spacing: h * 0.05) {
-                Text("\(r.items.count)").font(.system(size: h * 0.24, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(r.items.contains(where: \.overdue) ? Color.red : .white)
-                Text("to do").font(.system(size: h * 0.12, weight: .medium)).foregroundStyle(CardStyle.secondary)
-            }
-            if let e = r.error {
-                Text(e).font(.system(size: h * 0.11, weight: .medium)).foregroundStyle(CardStyle.secondary).lineLimit(2)
-            } else if r.items.isEmpty {
-                Label("All done", systemImage: "checkmark.circle.fill").font(.system(size: h * 0.12, weight: .medium))
-                    .foregroundStyle(CardStyle.green)
-            }
-            ForEach(r.items.prefix(2)) { item in
-                HStack(spacing: h * 0.06) {
-                    Button { r.complete(item) } label: {
-                        Circle().strokeBorder(item.color, lineWidth: max(1.2, h * 0.02))
-                            .frame(width: h * 0.12, height: h * 0.12).contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    Text(item.title).font(.system(size: h * 0.115, weight: .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+        HStack(spacing: h * 0.16) {
+            TimelineView(.everyMinute) { ctx in
+                VStack(spacing: -h * 0.04) {
+                    Text(ctx.date.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                        .font(.system(size: CardStyle.text(h, 0.18, min: 8), weight: .bold)).foregroundStyle(Color(red: 1, green: 0.3, blue: 0.27))
+                    Text(ctx.date.formatted(.dateTime.day()))
+                        .font(.system(size: h * 0.46, weight: .light)).monospacedDigit().foregroundStyle(.white)
                 }
+                .fixedSize()
             }
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(r.items.count)").font(.system(size: CardStyle.text(h, 0.3, min: 11), weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(r.items.contains(where: \.overdue) ? Color.red : .white)
+                    Text("to do").font(.system(size: CardStyle.text(h, 0.2, min: 8.5), weight: .medium)).foregroundStyle(CardStyle.secondary)
+                }
+                Group {
+                    if let e = r.error {
+                        Text(e).foregroundStyle(CardStyle.secondary)
+                    } else if let item = r.items.first {
+                        HStack(spacing: 4) {
+                            Button { r.complete(item) } label: {
+                                Circle().strokeBorder(item.color, lineWidth: 1.2).frame(width: 9, height: 9).contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            Text(item.title).foregroundStyle(.white.opacity(0.9))
+                        }
+                    } else {
+                        Label("All done", systemImage: "checkmark.circle.fill").foregroundStyle(CardStyle.green)
+                    }
+                }
+                .font(.system(size: CardStyle.text(h, 0.22, min: 9), weight: .medium))
+                .lineLimit(1)
+            }
         }
-        .padding(h * 0.12)
+        .padding(.horizontal, h * 0.16)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

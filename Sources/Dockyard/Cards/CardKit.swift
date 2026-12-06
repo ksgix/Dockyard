@@ -55,6 +55,8 @@ enum CardStyle {
     static let secondary = Color.white.opacity(0.5)
     static let green = Color(red: 0.19, green: 0.82, blue: 0.35)
     static func radius(_ h: CGFloat) -> CGFloat { (h * 0.22).rounded() }
+    /// A font size that scales with the card but never gets too small to read.
+    static func text(_ h: CGFloat, _ k: CGFloat, min m: CGFloat = 9) -> CGFloat { max(m, (h * k).rounded()) }
 }
 
 /// The rounded card every widget sits on.
@@ -74,6 +76,8 @@ struct Frosted: NSViewRepresentable {
         v.material = .hudWindow
         v.blendingMode = .behindWindow
         v.state = .active
+        // Always dark: the text on top is white, and in light mode the frost would be too.
+        v.appearance = NSAppearance(named: .darkAqua)
         return v
     }
     func updateNSView(_ v: NSVisualEffectView, context: Context) {}
@@ -116,7 +120,7 @@ struct Marquee: View {
                 GeometryReader { g in
                     let overflow = max(0, textWidth - g.size.width)
                     if overflow > 0 {
-                        TimelineView(FrameSchedule(fps: 20, paused: paused || !lively)) { ctx in
+                        TimelineView(.animation(minimumInterval: nil, paused: paused || !lively)) { ctx in
                             label.offset(x: -Self.offset(overflow, ctx.date.timeIntervalSinceReferenceDate))
                         }
                         .frame(width: g.size.width, height: g.size.height, alignment: .leading)

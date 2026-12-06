@@ -75,6 +75,8 @@ private struct GeneralSettings: View {
                 }
                 Text("App icons are this size; cards are \(Int(store.config.cardHeight)) pt tall.").font(.caption).foregroundStyle(.secondary)
                 Toggle("Automatically hide and show the dock", isOn: $store.config.autohide)
+                Toggle("Hide when a window covers the dock", isOn: $store.config.hideWhenCovered)
+                    .help("Full-screen and maximised windows get the whole screen; touch the bottom edge to bring the dock back.")
                 Toggle("Show running apps that aren't pinned", isOn: $store.config.showRunningApps)
             }
 
@@ -304,27 +306,29 @@ private struct AccountsSettings: View {
                         }
                     }
                 }
-                TextField("Client ID", text: $store.config.tickTickClientID)
-                SecureField("Client Secret", text: $tickSecret)
                 HStack {
-                    Button(tick.connecting ? "Waiting for browser…" : "Connect TickTick") {
-                        tick.connect(clientID: store.config.tickTickClientID, clientSecret: tickSecret)
+                    SecureField("API token", text: $tickToken, prompt: Text("tp_…"))
+                    Button("Save") {
+                        tick.saveToken(tickToken)
+                        tickToken = ""
                     }
-                    .disabled(store.config.tickTickClientID.isEmpty || tickSecret.isEmpty || tick.connecting)
-                    Button("Register an App…") { Links.open("https://developer.ticktick.com/manage") }
-                        .buttonStyle(.link)
+                    .disabled(tickToken.isEmpty)
                 }
-                Text("Register an app at developer.ticktick.com with the redirect URL \(TickTickAuth.redirectURI), then paste its Client ID and Secret here.")
-                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                DisclosureGroup("Or paste an access token") {
+                Text("In TickTick, open Settings → Account → API Token and paste the token here. Stored in your Keychain.")
+                    .font(.caption).foregroundStyle(.secondary)
+                DisclosureGroup("Or connect with a developer app") {
+                    TextField("Client ID", text: $store.config.tickTickClientID)
+                    SecureField("Client Secret", text: $tickSecret)
                     HStack {
-                        SecureField("Access token", text: $tickToken)
-                        Button("Save") {
-                            tick.saveToken(tickToken)
-                            tickToken = ""
+                        Button(tick.connecting ? "Waiting for browser…" : "Connect TickTick") {
+                            tick.connect(clientID: store.config.tickTickClientID, clientSecret: tickSecret)
                         }
-                        .disabled(tickToken.isEmpty)
+                        .disabled(store.config.tickTickClientID.isEmpty || tickSecret.isEmpty || tick.connecting)
+                        Button("Register an App…") { Links.open("https://developer.ticktick.com/manage") }
+                            .buttonStyle(.link)
                     }
+                    Text("Register an app at developer.ticktick.com with the redirect URL \(TickTickAuth.redirectURI), then paste its Client ID and Secret here.")
+                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let e = tick.error { Text(e).font(.caption).foregroundStyle(.red) }
             }
