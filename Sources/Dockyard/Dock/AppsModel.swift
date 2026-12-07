@@ -62,6 +62,12 @@ final class AppsModel: ObservableObject {
         ids.compactMap(app(for:))
     }
 
+    /// Spotify while it's open and the Now Playing card is in the bar: the card stands in
+    /// for its icon. A pinned icon comes back when Spotify quits, to open it again.
+    func coveredByCard(_ id: String) -> Bool {
+        id == NowPlaying.bundleID && runningIDs.contains(id) && ConfigStore.shared.isEnabled(.nowplaying)
+    }
+
     func app(for bundleID: String) -> DockApp? {
         if let r = running.first(where: { $0.id == bundleID }) { return r }
         let url: URL

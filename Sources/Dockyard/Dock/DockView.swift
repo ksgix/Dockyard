@@ -47,8 +47,9 @@ struct DockBar: View {
         let gap = (h * 0.1).rounded()
         // Below the icons is where the running dots go.
         let vpad = max(6, (h * 0.16).rounded())
-        let pinned = apps.pinnedApps(config.pinnedApps)
-        let extraRunning = config.showRunningApps ? apps.running.filter { !config.pinnedApps.contains($0.id) } : []
+        let pinned = apps.pinnedApps(config.pinnedApps).filter { !apps.coveredByCard($0.id) }
+        let extraRunning = config.showRunningApps
+            ? apps.running.filter { !config.pinnedApps.contains($0.id) && !apps.coveredByCard($0.id) } : []
         let cards = config.widgets.filter(\.enabled).map(\.kind)
 
         let appIDs = drag.arranged(pinned.map { DockItemID.app($0.id) })
@@ -199,6 +200,16 @@ struct CardTile: View {
             .contextMenu {
                 Text(kind.title)
                 Divider()
+                // The card replaces Spotify's icon while it's open, so it has the icon's basics.
+                if kind == .nowplaying {
+                    Button("Open Spotify") { Apps.open(NowPlaying.bundleID) }
+                    if AppsModel.shared.runningIDs.contains(NowPlaying.bundleID) {
+                        Button("Quit Spotify") {
+                            NSRunningApplication.runningApplications(withBundleIdentifier: NowPlaying.bundleID).forEach { $0.terminate() }
+                        }
+                    }
+                    Divider()
+                }
                 Button("Refresh") { Cards.shared.refresh(kind) }
                 Button("Widget Settings…") { SettingsWindowController.shared.show(tab: settingsTab) }
                 Divider()

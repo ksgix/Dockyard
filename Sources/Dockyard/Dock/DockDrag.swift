@@ -184,7 +184,7 @@ final class DockDrag: ObservableObject {
     private func group(of id: DockItemID) -> [DockItemID] {
         let config = ConfigStore.shared.config
         switch id {
-        case .app: return config.pinnedApps.filter { AppsModel.shared.app(for: $0) != nil }.map { .app($0) }
+        case .app: return config.pinnedApps.filter { AppsModel.shared.app(for: $0) != nil && !AppsModel.shared.coveredByCard($0) }.map { .app($0) }
         case .card: return config.widgets.filter(\.enabled).map { .card($0.kind) }
         }
     }
@@ -205,9 +205,10 @@ final class DockDrag: ObservableObject {
             var visible = group(of: item).compactMap { if case .app(let a) = $0 { a } else { nil } }
             visible.removeAll { $0 == id }
             visible.insert(id, at: min(index, visible.count))
-            // Apps that aren't installed stay in the config, after the visible ones.
-            let hidden = store.config.pinnedApps.filter { !visible.contains($0) }
-            store.config.pinnedApps = visible + hidden
+            // Apps not in the bar right now (not installed, or Spotify behind its card) keep their place.
+            let shown = Set(visible)
+            var next = visible.makeIterator()
+            store.config.pinnedApps = store.config.pinnedApps.compactMap { shown.contains($0) ? next.next() : $0 }
         case .card(let kind):
             var on = store.config.widgets.filter(\.enabled)
             let off = store.config.widgets.filter { !$0.enabled }
