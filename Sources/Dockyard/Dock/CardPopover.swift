@@ -15,6 +15,7 @@ final class CardPopover {
     private var overWindow = false
     private var pending: DispatchWorkItem?
     private var lastNear = Date()
+    private var openedAt = Date()
     private var clickMonitor: Any?
 
     private let panel: NSPanel = {
@@ -36,7 +37,7 @@ final class CardPopover {
         guard !DockUIState.shared.dragging else { return }
         if inside {
             // Don't pop up under a pointer that's just resting there while you type.
-            if self.kind != kind, !pinned, Self.sinceLastKey > 1 { schedule(0.35) { $0.show(kind) } }
+            if self.kind != kind, !pinned, !Self.typing { schedule(0.35) { if !Self.typing { $0.show(kind) } } }
             else { pending?.cancel() }
         } else {
             schedule(0.3) { $0.hideIfLeft() }
@@ -81,7 +82,8 @@ final class CardPopover {
         host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
         self.kind = kind
-        lastNear = Date()
+        openedAt = Date()
+        lastNear = openedAt
         position()
         panel.orderFrontRegardless()
         DockUIState.shared.popoverOpen = true
@@ -109,17 +111,21 @@ final class CardPopover {
     }
 
     /// Seconds since any key was pressed anywhere. Reading the idle time needs no
-    /// permission, unlike watching the keys themselves.
+    /// permission, unlike watching the keys themselves. macOS updates it up to a second
+    /// late and in half-second steps, so it can't be expected to get close to 0.
     private static var sinceLastKey: Double {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
     }
+
+    private static var typing: Bool { sinceLastKey < 1.5 }
 
     /// Safety net, run by the dock's 0.1 s timer: hover events can go missing (for example
     /// when Apple's Dock window sits over the bar), so an unpinned mini window also closes
     /// once the pointer has been off both the card and the mini window for 0.4 s.
     func watchPointer() {
         // Typing closes the mini window (pinned ones too), so it never sits over your text.
-        if kind != nil, Self.sinceLastKey < 0.3 { hide(force: true); return }
+        // "Since it opened" rather than "just now", because the idle time lags.
+        if kind != nil, Self.sinceLastKey < Date().timeIntervalSince(openedAt) { hide(force: true); return }
         // Content that loads after opening (habits, battery health, reminders) can grow the
         // mini window; follow it so nothing gets clipped.
         if kind != nil, let host = panel.contentView {
