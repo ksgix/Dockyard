@@ -161,7 +161,8 @@ struct Marquee: View {
 // MARK: - Helpers
 
 enum Apps {
-    static func open(_ bundleID: String) {
+    @MainActor static func open(_ bundleID: String) {
+        if bundleID == FinderWindow.bundleID, FinderWindow.openHere() { return }
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
         }

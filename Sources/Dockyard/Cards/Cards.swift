@@ -156,13 +156,10 @@ struct FolderCard: View {
         let cell = (h - 2 * pad - gap) / 2
         LazyVGrid(columns: [GridItem(.fixed(cell), spacing: gap), GridItem(.fixed(cell), spacing: gap)], spacing: gap) {
             ForEach(apps, id: \.self) { id in
-                Button { Apps.open(id) } label: {
-                    if let icon = Apps.icon(id) {
-                        Image(nsImage: icon).resizable().interpolation(.high).frame(width: cell, height: cell)
-                    }
+                // Plain pictures, so a click anywhere on the card opens the mini window.
+                if let icon = Apps.icon(id) {
+                    Image(nsImage: icon).resizable().interpolation(.high).frame(width: cell, height: cell)
                 }
-                .buttonStyle(.plain)
-                .help(Apps.name(id))
             }
         }
         .frame(width: h, height: h)

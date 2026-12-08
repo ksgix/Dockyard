@@ -4,7 +4,9 @@ import Combine
 
 /// Borderless, non-activating panel that floats at the Dock's window level on every Space.
 final class DockPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    /// Nothing in the bar takes typing. If it could become key, a click on a card or a menu
+    /// would keep the keyboard, and ⌘Q would go to Dockyard instead of the app in front.
+    override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 

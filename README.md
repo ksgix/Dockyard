@@ -27,7 +27,7 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 | TickTick Habits | A ring with the share of today's habits done. Check habits off in the mini window, including past days | Settings → Accounts → TickTick |
 | Reminders | How many are due today or overdue, and the next two. Tick them off on the card | Allow access when macOS asks |
 | GitHub | Contributions today, your streak and a heatmap. With a token it also shows unread notifications | Settings → Accounts: a username (public graph) or a token |
-| App Folder | Four apps in a 2×2 grid; click one to open it. The mini window shows the whole folder | Settings → Widgets → App folder |
+| App Folder | The first four apps in a 2×2 grid. The mini window shows the whole folder; click an app there to open it | Settings → Widgets → App folder |
 | Screen Time & Battery | A ring of today's active time against a daily goal, plus the battery level and the time left. The card turns orange under 20% and red at 10%. The mini window shows the top apps, and battery health and cycle count | Settings → Widgets → Screen time. Dockyard counts the time itself while it runs, because macOS has no public Screen Time API |
 
 **Arranging cards.** Drag apps and cards to rearrange them. To remove one, drag it off the bar and let go once "Remove" shows. To bring a card back, right-click the bar and choose Add Widget. Right-click a card for Refresh, its settings or Remove from Dock. You can also switch cards on or off and reorder them in Settings → Widgets.
@@ -57,7 +57,7 @@ Dockyard asks for each permission only when a feature needs it:
 
 | Permission | Used for |
 |---|---|
-| Accessibility | Keeping windows above the bar. Without it, everything else still works |
+| Accessibility | Keeping windows above the bar, and opening a Finder window on the current desktop when the others are on another one. Without it, everything else still works |
 | Automation (Spotify) | Showing and controlling what's playing |
 | Reminders | The Reminders card |
 

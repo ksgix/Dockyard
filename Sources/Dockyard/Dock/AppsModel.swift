@@ -271,6 +271,7 @@ final class AppsModel: ObservableObject {
     }
 
     func open(_ app: DockApp) {
+        if app.id == FinderWindow.bundleID, FinderWindow.openHere() { return }
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: cfg)
