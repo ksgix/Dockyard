@@ -22,7 +22,7 @@ struct AppIconView: View {
             // The running dot sits under the icon, in the bar's bottom margin.
             .overlay(alignment: .bottom) {
                 Circle()
-                    .fill(Color.white.opacity(isRunning ? 0.8 : 0))
+                    .fill(Color.white.opacity(isRunning ? 0.8 : apps.isLingering(app.id) ? 0.35 : 0))
                     .frame(width: 3.5, height: 3.5)
                     .offset(y: 5)
             }
@@ -69,6 +69,12 @@ struct AppIconView: View {
             Divider()
             Button("Hide") { apps.hide(app) }
             Button("Quit") { apps.quit(app) }
+        } else if apps.isLingering(app.id) {
+            Divider()
+            Button("Quit") { apps.quitLingering(app) }
+            if apps.askedToQuit.contains(app.id) {
+                Button("Force Quit") { apps.quitLingering(app, force: true) }
+            }
         }
     }
 }

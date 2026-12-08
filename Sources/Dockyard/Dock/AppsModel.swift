@@ -17,10 +17,16 @@ final class AppsModel: ObservableObject {
     @Published private(set) var running: [DockApp] = []
     @Published private(set) var runningIDs: Set<String> = []
     @Published private(set) var activeID: String?
+    /// Quit, but with helpers still running: shown with a faded dot, as in Apple's Dock.
+    @Published private(set) var lingering: [DockApp] = []
 
     private var iconCache: [String: NSImage] = [:]
     private var urlCache: [String: URL] = [:]
     private var recheck: Timer?
+    private var lastLingerCheck = Date.distantPast
+    private var checkingLingering = false
+    /// Faded-dot apps that were asked to quit: if they're still there, the menu offers Force Quit.
+    @Published private(set) var askedToQuit: Set<String> = []
 
     private init() {
         refresh()
@@ -42,10 +48,55 @@ final class AppsModel: ObservableObject {
         // NSRunningApplication.activationPolicy instead crashed inside AppKit.)
         recheck = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                if !DockUIState.shared.animationsPaused { self?.refresh() }
+                guard let self, !DockUIState.shared.animationsPaused else { return }
+                self.refresh()
+                if Date().timeIntervalSince(self.lastLingerCheck) > 9 { self.refreshLingering() }
             }
         }
         recheck?.tolerance = 0.5
+        refreshLingering()
+        // An app that just quit either disappears or stays with a faded dot.
+        nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.refreshLingering() }
+        }
+    }
+
+    private func refreshLingering() {
+        guard !Demo.isOn, !checkingLingering else { return }
+        checkingLingering = true
+        lastLingerCheck = Date()
+        Task {
+            let found = await Task.detached(priority: .utility) { LingeringApps.read() }.value
+            checkingLingering = false
+            guard let found else { return }
+            let list = found.filter { !runningIDs.contains($0.id) }.map { app in
+                DockApp(id: app.id, url: app.url,
+                        name: FileManager.default.displayName(atPath: app.url.path).replacingOccurrences(of: ".app", with: ""))
+            }
+            let stillHere = askedToQuit.intersection(list.map(\.id))
+            if stillHere != askedToQuit { askedToQuit = stillHere }
+            guard list != lingering else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { lingering = list }
+        }
+    }
+
+    /// Stops what an app left running, so its icon goes away.
+    func quitLingering(_ app: DockApp, force: Bool = false) {
+        guard isLingering(app.id) else { return }
+        Task {
+            await Task.detached { LingeringApps.quit(app.id, force: force) }.value
+            try? await Task.sleep(for: .seconds(1.5))
+            askedToQuit.insert(app.id)
+            refreshLingering()
+        }
+    }
+
+    func isLingering(_ id: String) -> Bool { !runningIDs.contains(id) && lingering.contains { $0.id == id } }
+
+    /// Apps in the bar that aren't pinned: the running ones, then those that only left helpers.
+    func unpinnedApps(_ pinned: [String]) -> [DockApp] {
+        let left = lingering.filter { isLingering($0.id) && !($0.id == NowPlaying.bundleID && ConfigStore.shared.isEnabled(.nowplaying)) }
+        return (running.filter { !coveredByCard($0.id) } + left).filter { !pinned.contains($0.id) }
     }
 
     func refresh() {

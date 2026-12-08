@@ -4,7 +4,7 @@ A native macOS Dock replacement, built in Swift and SwiftUI. One dark rounded ba
 
 ![Dockyard: the bar at the bottom of the screen, with the weather, habits, reminders, music, GitHub and battery mini windows open above it](docs/screenshot.png)
 
-It behaves like the Dock you already know. You can drag items to rearrange them, drag them off to remove them, and right-click for menus. Running apps get a dot. Maximised and tiled windows stop at the top of the bar.
+It behaves like the Dock you already know. You can drag items to rearrange them, drag them off to remove them, and right-click for menus. Running apps get a dot, and apps that quit but left something running get a faded one (right-click → Quit stops the rest). Maximised and tiled windows stop at the top of the bar.
 
 ## Features
 

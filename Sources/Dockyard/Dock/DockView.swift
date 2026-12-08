@@ -48,8 +48,7 @@ struct DockBar: View {
         // Below the icons is where the running dots go.
         let vpad = max(6, (h * 0.16).rounded())
         let pinned = apps.pinnedApps(config.pinnedApps).filter { !apps.coveredByCard($0.id) }
-        let extraRunning = config.showRunningApps
-            ? apps.running.filter { !config.pinnedApps.contains($0.id) && !apps.coveredByCard($0.id) } : []
+        let extraRunning = config.showRunningApps ? apps.unpinnedApps(config.pinnedApps) : []
         let cards = config.widgets.filter(\.enabled).map(\.kind)
 
         let appIDs = drag.arranged(pinned.map { DockItemID.app($0.id) })
