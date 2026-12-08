@@ -116,7 +116,9 @@ struct DockBar: View {
         content()
             .padding(.horizontal, collapsed ? 0 : gap / 2)
             .frame(width: collapsed ? 0 : nil)
-            .clipped()
+            // Clip only a closed slot: the running dot, hover growth and launch bounce
+            // all reach outside the icon's frame.
+            .clipShape(Rectangle().inset(by: collapsed ? 0 : -40))
     }
 
     @ViewBuilder

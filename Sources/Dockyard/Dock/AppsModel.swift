@@ -20,6 +20,7 @@ final class AppsModel: ObservableObject {
 
     private var iconCache: [String: NSImage] = [:]
     private var urlCache: [String: URL] = [:]
+    private var recheck: Timer?
 
     private init() {
         refresh()
@@ -36,6 +37,15 @@ final class AppsModel: ObservableObject {
                 Task { @MainActor in self?.refresh() }
             }
         }
+        // Some background apps (TickTick, for one) turn into normal apps and back while they
+        // run, and macOS posts no notification for that. Look again every 2 s. (Observing
+        // NSRunningApplication.activationPolicy instead crashed inside AppKit.)
+        recheck = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                if !DockUIState.shared.animationsPaused { self?.refresh() }
+            }
+        }
+        recheck?.tolerance = 0.5
     }
 
     func refresh() {
@@ -55,7 +65,8 @@ final class AppsModel: ObservableObject {
         } else if seen != runningIDs {
             runningIDs = seen
         }
-        activeID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        if front != activeID { activeID = front }   // publishing redraws the bar
     }
 
     func pinnedApps(_ ids: [String]) -> [DockApp] {
