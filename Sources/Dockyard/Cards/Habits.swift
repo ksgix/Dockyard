@@ -230,8 +230,14 @@ struct HabitRing: View {
 
 struct HabitsDetail: View {
     @ObservedObject var h: Habits
+    @ObservedObject var tasks: TickTickTasks
     var body: some View {
-        DetailCard(title: "Habits", action: ("Open TickTick", { Apps.open("com.TickTick.task.mac") })) {
+        DetailCard(title: "TickTick", action: ("Open TickTick", { Apps.open("com.TickTick.task.mac") })) {
+            if h.error == nil, tasks.loaded {
+                TaskList(tasks: tasks)
+                Divider().opacity(0.5)
+                Text("Habits").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
             if let e = h.error {
                 Text(e == "Connect TickTick" ? "Connect TickTick in Dockyard Settings → Accounts to see your habits." : e)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -259,6 +265,60 @@ struct HabitsDetail: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value).font(.system(size: 18, weight: .bold, design: .rounded))
             Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Today's and overdue tasks: click a circle to complete one.
+private struct TaskList: View {
+    @ObservedObject var tasks: TickTickTasks
+    private let shown = 6
+
+    var body: some View {
+        let items = tasks.items
+        Text("Tasks").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+        if items.isEmpty {
+            Label("All done", systemImage: "checkmark.circle.fill")
+                .font(.system(size: 12)).foregroundStyle(.green)
+        }
+        ForEach(items.prefix(shown)) { task in
+            HStack(spacing: 10) {
+                Button { tasks.complete(task) } label: {
+                    Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(color(task.priority))
+                }
+                .buttonStyle(.plain)
+                .help("Complete")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(task.title).font(.system(size: 13)).lineLimit(1)
+                    if let when = when(task) {
+                        Text(when).font(.system(size: 10)).foregroundStyle(task.overdue ? .red : .secondary)
+                    }
+                }
+            }
+            .transition(.opacity.combined(with: .move(edge: .leading)))
+        }
+        if items.count > shown {
+            Text("+\(items.count - shown) more").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        if let e = tasks.saveError {
+            Text(e).font(.system(size: 11)).foregroundStyle(.orange).transition(.opacity)
+        }
+    }
+
+    /// "Overdue · 8 Dec", a time, or "Today"; nothing for an undated task.
+    private func when(_ task: TickTickTask) -> String? {
+        guard let due = task.due else { return nil }
+        if task.overdue { return "Overdue · " + due.formatted(.dateTime.day().month(.abbreviated)) }
+        return task.allDay ? "Today" : due.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// TickTick's priority colours: high red, medium orange, low blue, none grey.
+    private func color(_ priority: Int) -> Color {
+        switch priority {
+        case 5...: return .red
+        case 3..<5: return .orange
+        case 1..<3: return .blue
+        default: return .secondary
         }
     }
 }

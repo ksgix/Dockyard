@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             print(AXIsProcessTrusted() ? "trusted" : "not trusted")
             exit(0)
         }
-        // `Dockyard --ticktick-check` prints the HTTP status of the habit calls (never the token).
+        // `Dockyard --ticktick-check` prints the HTTP status of the habit and task calls (never the token).
         if CommandLine.arguments.contains("--ticktick-check") {
             guard let token = Keychain.get(.ticktick) else { print("no token"); exit(0) }
             let sem = DispatchSemaphore(value: 0)
@@ -48,6 +48,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         print(path, (r as? HTTPURLResponse)?.statusCode ?? 0, data.count, "bytes", String(decoding: data.prefix(120), as: UTF8.self).contains("error") ? String(decoding: data.prefix(200), as: UTF8.self) : "")
                     } catch { print(path, "failed:", error.localizedDescription) }
                 }
+                // Tasks: status and count only, never their contents.
+                var tr = URLRequest(url: URL(string: "https://api.ticktick.com/open/v1/task/filter")!)
+                tr.httpMethod = "POST"
+                tr.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                tr.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                tr.httpBody = try? JSONSerialization.data(withJSONObject: ["status": [0]])
+                if let (d, r) = try? await URLSession.shared.data(for: tr) {
+                    let raw = (try? JSONSerialization.jsonObject(with: d) as? [Any])?.count ?? -1
+                    let shown = TickTickTaskList.parse((try? JSONSerialization.jsonObject(with: d)) ?? [], now: Date())
+                    print("/task/filter", (r as? HTTPURLResponse)?.statusCode ?? 0, "open tasks:", raw, "shown:", shown.count, "undated:", shown.filter { $0.due == nil }.count, "overdue:", shown.filter(\.overdue).count)
+                } else { print("/task/filter failed") }
                 sem.signal()
             }
             sem.wait()

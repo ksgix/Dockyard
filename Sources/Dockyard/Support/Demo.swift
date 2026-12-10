@@ -76,6 +76,16 @@ extension Demo {
         for h in habits { history[h.id, default: [:]][todayStamp] = h.value }
         cards.habits.loadDemo(habits, history: history)
 
+        // TickTick tasks: one overdue, one with a time today, one all-day today, two undated.
+        let cal = Calendar.current, midnight = cal.startOfDay(for: Date())
+        cards.tasks.loadDemo([
+            TickTickTask(id: "t1", projectId: "demo", title: "Renew passport", due: cal.date(byAdding: .day, value: -2, to: midnight)!, allDay: true),
+            TickTickTask(id: "t2", projectId: "demo", title: "Gym", due: midnight, allDay: true),
+            TickTickTask(id: "t3", projectId: "demo", title: "Call the dentist", due: cal.date(byAdding: .hour, value: 16, to: midnight)!, allDay: false),
+            TickTickTask(id: "t4", projectId: "demo", title: "Plan the trip to Lisbon", due: nil, priority: 5),
+            TickTickTask(id: "t5", projectId: "demo", title: "Read chapter 4", due: nil, priority: 1),
+        ])
+
         // Reminders: two due today, one overdue, more later this month.
         let r = cards.reminders
         func item(_ id: String, _ title: String, _ days: Int, _ hour: Int, _ color: Color) -> RemindersStore.Item {

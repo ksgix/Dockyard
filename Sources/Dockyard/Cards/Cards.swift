@@ -13,6 +13,7 @@ final class Cards: ObservableObject {
     let weather = Weather()
     let github = GitHub()
     let habits = Habits()
+    let tasks = TickTickTasks()
     let reminders = RemindersStore()
     let screenTime = ScreenTime()
     private var timer: Timer?
@@ -31,7 +32,7 @@ final class Cards: ObservableObject {
         if store.isEnabled(.nowplaying) { nowPlaying.tick() }
         if store.isEnabled(.weather) { weather.tick() }
         if store.isEnabled(.github) { github.tick() }
-        if store.isEnabled(.habits) { habits.tick() }
+        if store.isEnabled(.habits) { habits.tick(); tasks.tick() }
         if store.isEnabled(.reminders) { reminders.tick() }
         if store.isEnabled(.screentime) { screenTime.tick(); Battery.shared.tick() }
     }
@@ -41,7 +42,7 @@ final class Cards: ObservableObject {
         guard !Demo.isOn else { return }
         if kind == nil || kind == .weather { weather.refresh() }
         if kind == nil || kind == .github { github.refresh() }
-        if kind == nil || kind == .habits { habits.refresh() }
+        if kind == nil || kind == .habits { habits.refresh(); tasks.refresh() }
         if kind == nil || kind == .reminders { reminders.refresh() }
         if kind == nil || kind == .nowplaying { nowPlaying.poll() }
     }
@@ -58,7 +59,7 @@ struct CardFace: View {
             switch kind {
             case .weather: WeatherCard(w: cards.weather, h: h)
             case .folder: FolderCard(h: h)
-            case .habits: HabitsCard(model: cards.habits, h: h)
+            case .habits: HabitsCard(model: cards.habits, tasks: cards.tasks, h: h)
             case .nowplaying: NowPlayingCard(np: cards.nowPlaying, h: h)
             case .github: GitHubCard(gh: cards.github, h: h)
             case .reminders: RemindersCard(r: cards.reminders, h: h)
@@ -81,7 +82,7 @@ struct CardDetail: View {
         switch kind {
         case .weather: WeatherDetail(w: cards.weather)
         case .folder: FolderDetail()
-        case .habits: HabitsDetail(h: cards.habits)
+        case .habits: HabitsDetail(h: cards.habits, tasks: cards.tasks)
         case .nowplaying: NowPlayingDetail(np: cards.nowPlaying)
         case .github: GitHubDetail(gh: cards.github)
         case .reminders: RemindersDetail(r: cards.reminders)
@@ -320,6 +321,7 @@ struct GitHubCard: View {
 /// TickTick habits as a contribution graph: how many of your habits you did each day.
 struct HabitsCard: View {
     @ObservedObject var model: Habits
+    @ObservedObject var tasks: TickTickTasks
     let h: CGFloat
 
     var body: some View {
@@ -327,7 +329,11 @@ struct HabitsCard: View {
             NoticeCard(symbol: "square.grid.3x3.square", text: e == "Connect TickTick" ? "TickTick" : e, h: h)
         } else {
             GraphCard(value: "\(model.doneCount)/\(model.habits.count)", label: "today", days: model.days, h: h) {
-                if model.streak > 0 {
+                // Tasks left today (red when some are overdue) take the streak's place: both don't fit.
+                if !tasks.items.isEmpty {
+                    Label("\(tasks.items.count)", systemImage: "checklist")
+                        .foregroundStyle(tasks.items.contains(where: \.overdue) ? Color.red : CardStyle.secondary)
+                } else if model.streak > 0 {
                     Label("\(model.streak)", systemImage: "flame.fill").foregroundStyle(CardStyle.green)
                 }
             }

@@ -16,7 +16,7 @@ final class TickTickAuth: ObservableObject {
     func saveToken(_ token: String) {
         Keychain.set(token, for: .ticktick)
         hasToken = Keychain.get(.ticktick) != nil
-        Cards.shared.habits.refresh()
+        Cards.shared.habits.refresh(); Cards.shared.tasks.refresh()
     }
 
     // MARK: OAuth
@@ -70,7 +70,7 @@ final class TickTickAuth: ObservableObject {
             Keychain.set(t.access_token, for: .ticktick)
             error = nil
             hasToken = true
-            Cards.shared.habits.refresh()
+            Cards.shared.habits.refresh(); Cards.shared.tasks.refresh()
         } catch {
             self.error = "Couldn't get TickTick token: \(error.localizedDescription)"
         }
@@ -79,7 +79,7 @@ final class TickTickAuth: ObservableObject {
     func disconnect() {
         Keychain.set(nil, for: .ticktick)
         hasToken = false
-        Cards.shared.habits.refresh()
+        Cards.shared.habits.refresh(); Cards.shared.tasks.refresh()
     }
 }
 

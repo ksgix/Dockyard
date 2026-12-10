@@ -24,7 +24,7 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 |---|---|---|
 | Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days, with the full forecast in the mini window. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city. Celsius or Fahrenheit |
 | Now Playing | Artwork, title, artist, progress, and back / play / forward buttons. A small meter shows the level when you change the volume | None. It follows Spotify and updates instantly. While Spotify is open, the card replaces its app icon; right-click the card to open or quit Spotify. macOS asks once to let Dockyard control it |
-| TickTick Habits | A ring with the share of today's habits done. Check habits off in the mini window, including past days | Settings → Accounts → TickTick |
+| TickTick Habits | A ring with the share of today's habits done, and how many tasks are left. The mini window lists your open tasks (overdue, today's and undated ones) with circles to tick them off, and your habits, which you can check off for past days too | Settings → Accounts → TickTick |
 | Reminders | How many are due today or overdue, and the next two. Tick them off on the card | Allow access when macOS asks |
 | GitHub | Contributions today, your streak and a heatmap. With a token it also shows unread notifications | Settings → Accounts: a username (public graph) or a token |
 | App Folder | The first four apps in a 2×2 grid. The mini window shows the whole folder; click an app there to open it | Settings → Widgets → App folder |
@@ -126,7 +126,7 @@ Run the app binary with these flags to render or fake things while working on it
 | `--fake-battery <percent>` | Shows the battery as if it were at that level, on battery power |
 | `--fake-volume-change` | Shows the volume meter without changing the volume |
 | `--set-icon <bundle id> <image or .app>` | Sets a custom icon, then quits |
-| `--ticktick-check` | Prints the HTTP status of the TickTick calls (never the token) |
+| `--ticktick-check` | Prints the HTTP status of the TickTick calls and how many tasks came back (never the token or task names) |
 
 To remake the screenshots, run `--demo` with `--snapshot`, or with `--open-card` and `--card-snapshot`, for each card.
 
