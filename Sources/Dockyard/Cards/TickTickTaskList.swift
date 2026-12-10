@@ -29,7 +29,6 @@ enum TickTickTaskList {
         guard let list = json as? [[String: Any]] else { return [] }
         let cal = Calendar.current
         let endOfDay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
-        let startOfDay = cal.startOfDay(for: now)
         let tasks: [TickTickTask] = list.compactMap { t in
             guard let id = t["id"] as? String, let projectId = t["projectId"] as? String,
                   (t["status"] as? Int ?? 0) == 0 else { return nil }
@@ -41,6 +40,12 @@ enum TickTickTaskList {
                                 priority: (t["priority"] as? NSNumber)?.intValue ?? 0,
                                 order: (t["sortOrder"] as? NSNumber)?.intValue ?? 0)
         }
+        return sorted(tasks, now: now)
+    }
+
+    /// Overdue first, then today's by time, then undated by priority and TickTick's list order.
+    static func sorted(_ tasks: [TickTickTask], now: Date) -> [TickTickTask] {
+        let startOfDay = Calendar.current.startOfDay(for: now)
         func rank(_ t: TickTickTask) -> Int { t.due.map { $0 < startOfDay ? 0 : 1 } ?? 2 }
         return tasks.sorted { a, b in
             let ra = rank(a), rb = rank(b)
@@ -48,6 +53,18 @@ enum TickTickTaskList {
             if let da = a.due, let db = b.due { return da < db }
             return a.priority != b.priority ? a.priority > b.priority : a.order < b.order
         }
+    }
+
+    /// The body for adding an undated task to the Inbox, or nil for a blank title. TickTick
+    /// needs a project id: the Inbox's real id when a listed task shows it, else the alias.
+    /// `priority` is TickTick's 1 low, 3 medium or 5 high; anything else means none.
+    static func newTaskBody(title: String, priority: Int = 0, tasks: [TickTickTask]) -> [String: Any]? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return nil }
+        let inbox = tasks.first { $0.projectId.hasPrefix("inbox") }?.projectId ?? "inbox"
+        var body: [String: Any] = ["title": title, "projectId": inbox]
+        if [1, 3, 5].contains(priority) { body["priority"] = priority }
+        return body
     }
 
     /// TickTick writes dates as "2019-11-13T03:00:00+0000", sometimes with milliseconds.

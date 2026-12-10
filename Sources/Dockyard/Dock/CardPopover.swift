@@ -17,9 +17,11 @@ final class CardPopover {
     private var lastNear = Date()
     private var openedAt = Date()
     private var clickMonitor: Any?
+    /// True while the "Add a task" box is open: the mini window then takes the keyboard.
+    private(set) var editing = false
 
-    private let panel: NSPanel = {
-        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+    private let panel: KeyPanel = {
+        let p = KeyPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = true
@@ -125,7 +127,8 @@ final class CardPopover {
     func watchPointer() {
         // Typing closes the mini window (pinned ones too), so it never sits over your text.
         // "Since it opened" rather than "just now", because the idle time lags.
-        if kind != nil, Self.sinceLastKey < Date().timeIntervalSince(openedAt) { hide(force: true); return }
+        // Not while the "Add a task" box is open: that typing is meant for the mini window.
+        if kind != nil, !editing, Self.sinceLastKey < Date().timeIntervalSince(openedAt) { hide(force: true); return }
         // Content that loads after opening (habits, battery health, reminders) can grow the
         // mini window; follow it so nothing gets clipped.
         if kind != nil, let host = panel.contentView {
@@ -150,9 +153,40 @@ final class CardPopover {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
+    // MARK: Typing in the mini window
+
+    /// Lets the mini window take the keyboard, without bringing Dockyard to the front, and
+    /// keeps it open until the box closes.
+    func beginEditing() {
+        guard kind != nil else { return }
+        pending?.cancel()
+        editing = true
+        pinned = true
+        panel.allowsKey = true
+        // On the next turn, so it also works when the box opens with the mini window.
+        DispatchQueue.main.async { [panel] in
+            if self.editing, panel.isVisible { panel.makeKeyAndOrderFront(nil) }
+        }
+    }
+
+    /// Gives the keyboard back to the app you were in. Esc is itself a key press, and the
+    /// key idle time lags, so typing doesn't close the mini window for the next 2 s.
+    func endEditing() {
+        guard editing else { return }
+        editing = false
+        panel.allowsKey = false
+        openedAt = Date().addingTimeInterval(2)
+        if panel.isVisible {
+            panel.orderOut(nil)          // dropping the key window hands the keyboard back
+            panel.orderFrontRegardless()
+        }
+    }
+
     func hide(force: Bool = false) {
         pending?.cancel()
         guard kind != nil, force || (!overWindow && overCard == nil) else { return }
+        editing = false
+        panel.allowsKey = false
         panel.orderOut(nil)
         panel.contentView = nil
         kind = nil
@@ -161,6 +195,13 @@ final class CardPopover {
         DockUIState.shared.popoverOpen = false
         if let m = clickMonitor { NSEvent.removeMonitor(m); clickMonitor = nil }
     }
+}
+
+/// The mini window's panel. It takes the keyboard only while `allowsKey` is set, so ticking a
+/// task or a habit never pulls typing away from the app you're in.
+final class KeyPanel: NSPanel {
+    var allowsKey = false
+    override var canBecomeKey: Bool { allowsKey }
 }
 
 /// Lets the first click on a button in the mini window work without activating Dockyard first.

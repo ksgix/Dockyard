@@ -282,27 +282,59 @@ private struct TaskList: View {
                 .font(.system(size: 12)).foregroundStyle(.green)
         }
         ForEach(items.prefix(shown)) { task in
-            HStack(spacing: 10) {
-                Button { tasks.complete(task) } label: {
-                    Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(color(task.priority))
-                }
-                .buttonStyle(.plain)
-                .help("Complete")
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title).font(.system(size: 13)).lineLimit(1)
-                    if let when = when(task) {
-                        Text(when).font(.system(size: 10)).foregroundStyle(task.overdue ? .red : .secondary)
-                    }
-                }
-            }
-            .transition(.opacity.combined(with: .move(edge: .leading)))
+            TaskRow(tasks: tasks, task: task)
+                .transition(.opacity.combined(with: .move(edge: .leading)))
         }
         if items.count > shown {
             Text("+\(items.count - shown) more").font(.system(size: 11)).foregroundStyle(.secondary)
         }
+        AddTaskRow(tasks: tasks)
+        if let gone = tasks.deleted {
+            HStack(spacing: 6) {
+                Text("Deleted \u{201C}\(gone.title)\u{201D}").lineLimit(1).foregroundStyle(.secondary)
+                Button("Undo") { tasks.undoDelete() }.buttonStyle(.plain).foregroundStyle(.blue)
+            }
+            .font(.system(size: 11))
+            .transition(.opacity)
+        }
         if let e = tasks.saveError {
             Text(e).font(.system(size: 11)).foregroundStyle(.orange).transition(.opacity)
         }
+    }
+}
+
+/// One task: the circle completes it; on hover a trash icon deletes it (with Undo).
+private struct TaskRow: View {
+    @ObservedObject var tasks: TickTickTasks
+    let task: TickTickTask
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { tasks.complete(task) } label: {
+                Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(taskColor(task.priority))
+            }
+            .buttonStyle(.plain)
+            .help("Complete")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.title).font(.system(size: 13)).lineLimit(1)
+                if let when = when(task) {
+                    Text(when).font(.system(size: 10)).foregroundStyle(task.overdue ? .red : .secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Button { tasks.delete(task) } label: {
+                Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Delete")
+            .opacity(hover ? 1 : 0)
+            .disabled(!hover)
+        }
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover)
     }
 
     /// "Overdue · 8 Dec", a time, or "Today"; nothing for an undated task.
@@ -312,14 +344,15 @@ private struct TaskList: View {
         return task.allDay ? "Today" : due.formatted(date: .omitted, time: .shortened)
     }
 
-    /// TickTick's priority colours: high red, medium orange, low blue, none grey.
-    private func color(_ priority: Int) -> Color {
-        switch priority {
-        case 5...: return .red
-        case 3..<5: return .orange
-        case 1..<3: return .blue
-        default: return .secondary
-        }
+}
+
+/// TickTick's priority colours: high red, medium orange, low blue, none grey.
+private func taskColor(_ priority: Int) -> Color {
+    switch priority {
+    case 5...: return .red
+    case 3..<5: return .orange
+    case 1..<3: return .blue
+    default: return .secondary
     }
 }
 
@@ -393,5 +426,80 @@ private struct DaySquare: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hover)
+    }
+}
+
+/// "+ Add a task": a box that adds an undated task to the Inbox, with flags for TickTick's
+/// high, medium and low importance. While it's open the mini window takes the keyboard;
+/// Enter adds and keeps the box for the next one, Esc closes it.
+private struct AddTaskRow: View {
+    @ObservedObject var tasks: TickTickTasks
+    @State private var open = false
+    @State private var text = ""
+    /// TickTick's 5 high, 3 medium, 1 low, or 0 none.
+    @State private var priority = 0
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if open {
+            HStack(spacing: 10) {
+                Image(systemName: "plus.circle").font(.system(size: 15)).foregroundStyle(taskColor(priority))
+                TextField("New task in Inbox", text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .focused($focused)
+                    .onSubmit(add)
+                    .onExitCommand(perform: close)
+                HStack(spacing: 2) {
+                    ForEach([(5, "High"), (3, "Medium"), (1, "Low")], id: \.0) { level, name in
+                        Button {
+                            priority = priority == level ? 0 : level
+                            focused = true
+                        } label: {
+                            Image(systemName: priority == level ? "flag.fill" : "flag")
+                                .font(.system(size: 11))
+                                .foregroundStyle(taskColor(level))
+                                .opacity(priority == 0 || priority == level ? 1 : 0.4)
+                                .frame(width: 20, height: 20)
+                                .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(Color.white.opacity(priority == level ? 0.12 : 0)))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(priority == level ? "\(name) importance (click to clear)" : "\(name) importance")
+                    }
+                }
+            }
+            .onAppear {
+                CardPopover.shared.beginEditing()
+                DispatchQueue.main.async { focused = true }
+            }
+        } else {
+            Button { open = true } label: {
+                Label("Add a task", systemImage: "plus")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func add() {
+        let title = text, level = priority
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        text = ""
+        priority = 0
+        focused = true
+        tasks.add(title, priority: level) { back in
+            if text.isEmpty { text = back; priority = level }
+        }
+    }
+
+    private func close() {
+        open = false
+        text = ""
+        priority = 0
+        CardPopover.shared.endEditing()
     }
 }
