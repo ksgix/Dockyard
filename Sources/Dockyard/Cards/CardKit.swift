@@ -34,8 +34,8 @@ extension EnvironmentValues {
         set { self[AnimationsPausedKey.self] = newValue }
     }
 
-    /// True while the pointer is on the bar or a mini window is open: animations run at
-    /// full rate and long titles scroll. Otherwise the sky ticks slowly and titles rest.
+    /// True while the pointer is on the bar or a mini window is open: the sky and the music
+    /// bars move and long titles scroll. Otherwise they rest, to save battery.
     /// Defaults to true, so the mini window (outside the bar) is always lively.
     var cardsLively: Bool {
         get { self[LivelyKey.self] }

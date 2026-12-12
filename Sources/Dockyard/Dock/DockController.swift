@@ -88,9 +88,7 @@ final class DockController {
             Task { @MainActor in DockUIState.shared.screensAway = false }
         }
 
-        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tickAutohide() }
-        }
+        scheduleTimer(0.1)
 
         // The strip windows stay out of: the screen's full width, from 6 pt above the bar
         // (its top padding is 9 pt) down to the bottom, in Accessibility's top-left coordinates.
@@ -223,7 +221,7 @@ final class DockController {
     /// True when the frontmost app has a window over the bar's spot, like a full-screen or
     /// maximised window. Window bounds don't need Screen Recording permission.
     private func activeWindowCoversBar() -> Bool {
-        guard let sf = screen?.frame, let front = NSWorkspace.shared.frontmostApplication,
+        guard let sf = screen?.frame, let front = AppsModel.shared.front,
               front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else { return false }
@@ -242,7 +240,27 @@ final class DockController {
         return false
     }
 
+    /// 10 times a second while something needs a quick answer (the pointer near the bar, a
+    /// mini window open, a drag, or the bar hidden and waiting for the pointer at the screen
+    /// edge); twice a second otherwise, so an idle bar doesn't keep waking the Mac.
+    private func scheduleTimer(_ interval: TimeInterval) {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tickAutohide() }
+        }
+        timer?.tolerance = interval * 0.2
+    }
+
+    private var needsQuickTimer: Bool {
+        let state = DockUIState.shared
+        return isHidden || state.pointerNear || state.popoverOpen || state.dragging || ConfigStore.shared.config.autohide
+    }
+
     private func tickAutohide() {
+        defer {
+            let want: TimeInterval = needsQuickTimer ? 0.1 : 0.5
+            if timer?.timeInterval != want { scheduleTimer(want) }
+        }
         tickPointer()
         guard !manuallyHidden else { return }
         let config = ConfigStore.shared.config

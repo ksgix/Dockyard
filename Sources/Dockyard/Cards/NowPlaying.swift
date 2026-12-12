@@ -73,10 +73,13 @@ final class NowPlaying: ObservableObject {
         if !s.trackID.isEmpty, s.trackID != trackKey { poll() }
     }
 
-    /// Called every second: advances the progress bar, and polls every 5 s as a fallback.
+    /// Called every second: advances the progress bar, and asks Spotify now and then as a
+    /// fallback. Spotify announces every change itself, and each ask starts `osascript` and
+    /// wakes Spotify, so it's every 30 s while playing (to correct the position) and every
+    /// 2 minutes otherwise.
     func tick() {
         if playing { position = min(position + 1, duration > 0 ? duration : .infinity) }
-        if Date().timeIntervalSince(lastPoll) >= 5 { poll() }
+        if Date().timeIntervalSince(lastPoll) >= (playing ? 30 : 120) { poll() }
     }
 
     func poll() {
@@ -259,14 +262,16 @@ enum SpotifyArt {
 }
 
 /// Three little bars that bounce while music plays. Core Animation runs them, so they cost
-/// Dockyard nothing per frame; they rest as short bars when paused.
+/// Dockyard nothing per frame, but macOS still redraws them at the display's rate; so on the
+/// bar they only bounce while the pointer is near it, and rest as short bars otherwise.
 struct EqualizerBars: NSViewRepresentable {
     let playing: Bool
     var color: NSColor = .white
 
     func makeNSView(context: Context) -> EqualizerView { EqualizerView() }
     func updateNSView(_ v: EqualizerView, context: Context) {
-        v.update(playing: playing && !context.environment.cardAnimationsPaused, color: color)
+        let env = context.environment
+        v.update(playing: playing && !env.cardAnimationsPaused && env.cardsLively, color: color)
     }
 }
 

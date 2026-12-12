@@ -14,7 +14,7 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 - **Out of the way when you need the space.** The bar can hide automatically, and it can also hide when a full-screen or maximised window covers it. Touch the bottom edge of the screen to bring it back.
 - **Icon colours.** Right-click an app and choose Icon Colour to recolour its icon without replacing it. You can pick mono or one of 11 soft tints. Icon Colour for All Apps is in the bar's right-click menu. You can also set a custom image for any app.
 - **Apple's Dock tucked away.** Dockyard can hide Apple's Dock while it runs, and it puts your settings back when it quits (see [Replacing the macOS Dock](#replacing-the-macos-dock)).
-- **Light on resources.** Data comes from system notifications wherever possible instead of polling, and animations pause when nothing is on screen.
+- **Light on resources.** Data comes from system notifications wherever possible instead of polling. The weather sky, the music bars and long titles only move while the pointer is on the bar or a mini window is open, and stop when nothing is on screen.
 
 ## Cards
 

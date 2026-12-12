@@ -23,6 +23,9 @@ final class AppsModel: ObservableObject {
     private var iconCache: [String: NSImage] = [:]
     private var urlCache: [String: URL] = [:]
     private var recheck: Timer?
+    /// The app in front, kept from macOS's announcements: asking NSWorkspace each time is a
+    /// round trip to a system service, and the bar checks several times a second.
+    private(set) var front: NSRunningApplication? = NSWorkspace.shared.frontmostApplication
     private var lastLingerCheck = Date.distantPast
     private var checkingLingering = false
     /// Faded-dot apps that were asked to quit: if they're still there, the menu offers Force Quit.
@@ -39,21 +42,32 @@ final class AppsModel: ObservableObject {
             NSWorkspace.didUnhideApplicationNotification,
         ]
         for name in names {
-            nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
+            nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let activated = name == NSWorkspace.didActivateApplicationNotification
+                Task { @MainActor in
+                    if activated, let app { self?.front = app }
+                    self?.refresh()
+                    // An app that turns into a normal app (or back) does so as its window opens
+                    // or closes, which changes the app in front: look again once it's settled.
+                    if activated { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.refresh() } }
+                }
             }
         }
         // Some background apps (TickTick, for one) turn into normal apps and back while they
-        // run, and macOS posts no notification for that. Look again every 2 s. (Observing
-        // NSRunningApplication.activationPolicy instead crashed inside AppKit.)
-        recheck = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        // run, and macOS posts no notification for that. Besides the look after each
+        // activation, check every 10 s; each check asks macOS about every running app.
+        // (Observing NSRunningApplication.activationPolicy instead crashed inside AppKit.)
+        recheck = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self, !DockUIState.shared.animationsPaused else { return }
                 self.refresh()
-                if Date().timeIntervalSince(self.lastLingerCheck) > 9 { self.refreshLingering() }
+                // Quitting apps trigger a check on their own; this only catches helpers that
+                // finish later. Each check starts `lsappinfo`, so not too often.
+                if Date().timeIntervalSince(self.lastLingerCheck) > 60 { self.refreshLingering() }
             }
         }
-        recheck?.tolerance = 0.5
+        recheck?.tolerance = 2
         refreshLingering()
         // An app that just quit either disappears or stays with a faded dot.
         nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
@@ -116,8 +130,8 @@ final class AppsModel: ObservableObject {
         } else if seen != runningIDs {
             runningIDs = seen
         }
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        if front != activeID { activeID = front }   // publishing redraws the bar
+        let frontID = front?.bundleIdentifier
+        if frontID != activeID { activeID = frontID }   // publishing redraws the bar
     }
 
     func pinnedApps(_ ids: [String]) -> [DockApp] {

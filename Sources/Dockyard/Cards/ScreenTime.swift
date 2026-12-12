@@ -34,7 +34,7 @@ final class ScreenTime: ObservableObject {
         let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
         let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
         // Only real apps: background agents (permission prompts, menu-bar helpers) don't count.
-        if idle < 120, !locked, let front = NSWorkspace.shared.frontmostApplication, front.activationPolicy == .regular,
+        if idle < 120, !locked, let front = AppsModel.shared.front, front.activationPolicy == .regular,
            let app = front.bundleIdentifier {
             seconds[app, default: 0] += min(elapsed, 30)
         }

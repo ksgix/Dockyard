@@ -24,7 +24,9 @@ struct SkyScene: NSViewRepresentable {
 
     func updateNSView(_ view: SkyView, context: Context) {
         view.configure(.init(sky: sky, isDay: isDay, sunX: sunX, corner: corner, fade: fade, opacity: opacity))
-        view.paused = context.environment.cardAnimationsPaused
+        // Still while nobody looks at it: macOS redraws a moving sky at the display's rate
+        // (up to 120 times a second), which costs battery even though Dockyard does no work.
+        view.paused = context.environment.cardAnimationsPaused || !context.environment.cardsLively
     }
 }
 
@@ -43,7 +45,7 @@ final class SkyView: NSView {
     private var builtSize = CGSize.zero
     private var builtScale: CGFloat = 0
 
-    /// Freezes the animations while nobody can see the bar.
+    /// Freezes the animations while nobody can see the bar or the pointer is away from it.
     var paused = false {
         didSet { if paused != oldValue { applyPause() } }
     }
