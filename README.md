@@ -71,9 +71,21 @@ When the numbers are more than five minutes old as you open the window, or when 
 ## Requirements
 
 - macOS 14 Sonoma or later
-- Xcode or the Swift command-line tools, version 5.9 or later, to build it
+- An Apple silicon or Intel Mac
+- Only to build it yourself: Xcode or the Swift command-line tools, version 5.9 or later
 
-## Build and install
+## Install
+
+1. Download the zip from the [latest release](https://github.com/ksgix/Widgets-Window-MacOS/releases/latest), open it, and move Widgets Window to your Applications folder.
+2. Open it. macOS says it can't check the app, because it isn't notarized by Apple (that needs a paid developer account). Close that message.
+3. Go to System Settings → Privacy & Security, scroll down, and click Open Anyway next to Widgets Window. You only do this once per version.
+4. Press **⌥W**.
+
+After you install a newer version, macOS may ask for the permissions and for your saved tokens again.
+
+If you'd rather not open an app that Apple hasn't checked, build it yourself:
+
+## Build it yourself
 
 ```bash
 ./scripts/build-app.sh --install
