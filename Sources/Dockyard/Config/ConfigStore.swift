@@ -52,6 +52,9 @@ struct WidgetEntry: Codable, Equatable, Identifiable {
 
 struct DockConfig: Codable, Equatable {
     var pinnedApps: [String] = DockConfig.defaultPinned
+    /// Apps kept in Apple's Dock at the last launch. Only ones that are new since then are
+    /// pinned at the next, so an app unpinned in Dockyard doesn't come back.
+    var systemDockApps: [String] = []
     var widgets: [WidgetEntry] = WidgetKind.allCases.map { WidgetEntry(kind: $0, enabled: true) }
     var iconSize: Double = 52
     var autohide = false
@@ -67,6 +70,8 @@ struct DockConfig: Codable, Equatable {
     /// (needs Accessibility permission).
     var keepWindowsAboveBar = true
     var showRunningApps = true
+    /// The Trash at the right end of the bar.
+    var showTrash = true
     var hideSystemDock = false
 
     var weatherCity = ""
@@ -97,6 +102,12 @@ struct DockConfig: Codable, Equatable {
         "com.apple.Terminal",
         "com.apple.systempreferences",
     ]
+
+    /// Finder and the apps kept in Apple's Dock, or `defaultPinned` if those can't be read.
+    static var startingApps: [String] {
+        let kept = SystemDockApps.read()
+        return kept.isEmpty ? defaultPinned : ["com.apple.finder"] + kept
+    }
 
     /// Decodes saved JSON on top of the defaults, so new settings added in later
     /// versions don't wipe the user's existing config.
@@ -157,6 +168,18 @@ final class ConfigStore: ObservableObject {
             isFirstLaunch = true
             saveNow()
         }
+    }
+
+    /// Run once at launch: pins the apps kept in Apple's Dock that Dockyard hasn't seen yet.
+    func bringOverSystemDockApps() {
+        guard !Demo.isOn else { return }
+        let kept = SystemDockApps.read()
+        guard !kept.isEmpty else { return }
+        var c = config
+        c.pinnedApps = isFirstLaunch ? DockConfig.startingApps
+            : SystemDockApps.merge(kept: kept, into: c.pinnedApps, seen: c.systemDockApps)
+        c.systemDockApps = kept
+        if c != config { config = c }
     }
 
     private func scheduleSave() {

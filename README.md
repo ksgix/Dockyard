@@ -9,6 +9,8 @@ It behaves like the Dock you already know. You can drag items to rearrange them,
 ## Features
 
 - **Apps and cards in one bar.** Pinned apps sit on the left, then running apps that aren't pinned, a thin separator and the cards. If everything won't fit across the screen, the bar scales itself down.
+- **Your Dock's apps, already there.** When Dockyard starts, it pins the apps you keep in Apple's Dock, in the same order. Apps you unpin in Dockyard afterwards stay out.
+- **Trash.** It sits at the right end and shows whether it's full. Click it to open it, drop files on it to delete them (or a disk to eject it), and right-click it to empty it. Dockyard always asks before emptying.
 - **Mini windows.** Hover over a card to see more detail above it. Click the card to keep the mini window open until you click somewhere else. Mini windows hide while you type.
 - **Windows stay above the bar.** Windows you resize, zoom or tile into the bar end at its top edge. A window dropped with its bottom edge on the bar snaps up onto it like a magnet. One pushed past the bottom of the screen stays where you put it, as with Apple's Dock. This needs the Accessibility permission.
 - **Out of the way when you need the space.** The bar can hide automatically, and it can also hide when a full-screen or maximised window covers it. Touch the bottom edge of the screen to bring it back.
@@ -59,6 +61,7 @@ Dockyard asks for each permission only when a feature needs it:
 |---|---|
 | Accessibility | Keeping windows above the bar, and opening a Finder window on the current desktop when the others are on another one. Without it, everything else still works |
 | Automation (Spotify) | Showing and controlling what's playing |
+| Automation (Finder) | Emptying the Trash. macOS asks the first time you do it |
 | Reminders | The Reminders card |
 
 Tokens for GitHub and TickTick are kept in your login Keychain.

@@ -83,6 +83,7 @@ private struct GeneralSettings: View {
                 Toggle("Hide when a window covers the dock", isOn: $store.config.hideWhenCovered)
                     .help("Full-screen and maximised windows get the whole screen; touch the bottom edge to bring the dock back.")
                 Toggle("Show running apps that aren't pinned", isOn: $store.config.showRunningApps)
+                Toggle("Show the Trash", isOn: $store.config.showTrash)
             }
 
             Section {
@@ -161,7 +162,8 @@ private struct AppsSettings: View {
             HStack {
                 Button("Add App…", action: addApp)
                 Spacer()
-                Button("Reset to Defaults") { store.config.pinnedApps = DockConfig.defaultPinned }
+                Button("Reset to Defaults") { store.config.pinnedApps = DockConfig.startingApps }
+                    .help("Finder and the apps kept in Apple's Dock")
             }
         }
     }

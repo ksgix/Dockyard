@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = ConfigStore.shared
         quitCleanlyOnSignals()
+        config.bringOverSystemDockApps()
         Cards.shared.start()
         dock = DockController()
         dock.show()

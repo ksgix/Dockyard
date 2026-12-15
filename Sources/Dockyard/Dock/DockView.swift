@@ -34,7 +34,7 @@ struct DockRootView: View {
     }
 }
 
-/// A dark rounded bar: pinned apps, running apps, a thin separator, then the cards.
+/// A dark rounded bar: pinned apps, running apps, a thin separator, the cards, then the Trash.
 struct DockBar: View {
     @ObservedObject private var store = ConfigStore.shared
     @ObservedObject private var apps = AppsModel.shared
@@ -86,6 +86,11 @@ struct DockBar: View {
                     }
                 }
             }
+            if config.showTrash {
+                DockDivider(h: h).padding(.horizontal, gap / 2)
+                TrashIcon(size: h).padding(.horizontal, gap / 2)
+                    .transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity))
+            }
         }
         .padding(.horizontal, gap / 2)
         .padding(.horizontal, gap)
@@ -95,6 +100,7 @@ struct DockBar: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: config.widgets)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: config.pinnedApps)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: config.showRunningApps)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: config.showTrash)
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             for p in providers {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -131,6 +137,7 @@ struct DockBar: View {
             }
         }
         Toggle("Show Running Apps", isOn: $store.config.showRunningApps)
+        Toggle("Show Trash", isOn: $store.config.showTrash)
         Menu("Icon Colour for All Apps") {
             IconColorChoices(current: store.config.iconColor) { AppsModel.shared.setColorForAll($0 ?? "") }
         }

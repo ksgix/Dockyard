@@ -30,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Dockyard shows what Spotify is playing and controls playback.</string>
+	<string>Dockyard shows what Spotify is playing and controls playback, and asks Finder to empty the Trash when you choose to.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

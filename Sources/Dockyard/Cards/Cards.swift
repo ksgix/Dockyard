@@ -29,6 +29,7 @@ final class Cards: ObservableObject {
 
     private func tick() {
         let store = ConfigStore.shared
+        if store.config.showTrash { Trash.shared.tick() }
         if store.isEnabled(.nowplaying) { nowPlaying.tick() }
         if store.isEnabled(.weather) { weather.tick() }
         if store.isEnabled(.github) { github.tick() }
