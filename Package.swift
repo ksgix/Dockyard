@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Dockyard",
+    name: "WidgetsWindow",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "Dockyard",
-            path: "Sources/Dockyard"
+            name: "WidgetsWindow",
+            path: "Sources/WidgetsWindow"
         ),
         // Prototype: an app whose icon in Apple's real Dock is a live widget.
         .executableTarget(

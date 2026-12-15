@@ -1,6 +1,6 @@
 // GitHub contributions as a mini heatmap, plus unread notifications.
 //
-// With the token Dockyard saved (Settings → GitHub) it uses the GraphQL API and the
+// With the token Widgets Window saved (Settings → GitHub) it uses the GraphQL API and the
 // notifications API. Without one, it reads the public contribution graph of
 // `defaults write app.dockyard.tile.overlay githubUser <login>`.
 import AppKit
@@ -183,7 +183,7 @@ struct GitHubDetail: View {
                    action: ("Open GitHub", { Apps.open(url: gh.notifications != nil ? "https://github.com/notifications" : "https://github.com/\(gh.login)") })) {
             if let e = gh.error {
                 Text(e == "Set githubUser"
-                     ? "Sign in to GitHub in Dockyard, or run:\ndefaults write app.dockyard.tile.overlay githubUser <login>"
+                     ? "Sign in to GitHub in Widgets Window, or run:\ndefaults write app.dockyard.tile.overlay githubUser <login>"
                      : e)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }

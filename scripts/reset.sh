@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Undo whatever Dockyard did to this Mac.
+# Undo whatever Widgets Window did to this Mac.
 #
 #   ./scripts/reset.sh                 Wipe the SANDBOX: quit it, delete its data
 #                                      folder, and reset its macOS permissions.
 #   ./scripts/reset.sh --restore-dock  Put the macOS Dock back the way it was
-#                                      (from Dockyard's backup if there is one).
-#   ./scripts/reset.sh --everything    Full uninstall of the normal Dockyard too:
+#                                      (from Widgets Window's backup if there is one).
+#   ./scripts/reset.sh --everything    Full uninstall of the normal Widgets Window too:
 #                                      restores the Dock, deletes settings, Keychain
 #                                      tokens, permissions, the login item and the app
 #                                      in /Applications. Asks before doing anything.
@@ -19,7 +19,7 @@ MAIN_ID="app.dockyard.Dockyard"
 
 say() { printf '• %s\n' "$*"; }
 
-# Only undoes the two settings Dockyard changes (autohide-delay and autohide), so
+# Only undoes the two settings Widgets Window changes (autohide-delay and autohide), so
 # anything else you changed in the Dock since then (pinned apps etc.) is kept.
 # The full backup stays in place in case you want it:
 #   defaults import com.apple.dock "$HOME/Library/Application Support/Dockyard/com.apple.dock.backup.plist"
@@ -41,7 +41,7 @@ restore_dock() {
 }
 
 wipe_sandbox() {
-  pkill -f "Dockyard Sandbox.app/Contents/MacOS/Dockyard" 2>/dev/null && say "Quit Dockyard Sandbox"
+  pkill -f "Widgets Window Sandbox.app/Contents/MacOS/WidgetsWindow" 2>/dev/null && say "Quit Widgets Window Sandbox"
   if [[ -d "$SANDBOX_DIR" ]]; then
     rm -rf "$SANDBOX_DIR"
     say "Deleted $SANDBOX_DIR"
@@ -52,27 +52,27 @@ wipe_sandbox() {
 }
 
 wipe_everything() {
-  echo "This removes ALL Dockyard data from this Mac:"
+  echo "This removes ALL Widgets Window data from this Mac:"
   echo "  - restores your macOS Dock settings"
   echo "  - deletes $MAIN_DIR and $SANDBOX_DIR"
-  echo "  - deletes Dockyard's tokens from your login Keychain (GitHub, TickTick)"
-  echo "  - resets its permissions and removes /Applications/Dockyard.app"
+  echo "  - deletes Widgets Window's tokens from your login Keychain (GitHub, TickTick, Polar)"
+  echo "  - resets its permissions and removes /Applications/Widgets Window.app"
   read -r -p "Continue? [y/N] " answer
   [[ "$answer" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 
-  pkill -f "/Dockyard.app/Contents/MacOS/Dockyard" 2>/dev/null && say "Quit Dockyard"
+  pkill -f "/Widgets Window.app/Contents/MacOS/WidgetsWindow" 2>/dev/null && say "Quit Widgets Window"
   restore_dock
   wipe_sandbox
-  for acct in github ticktick tickTickSecret; do
+  for acct in github ticktick tickTickSecret polar polarSecret; do
     security delete-generic-password -s Dockyard -a "$acct" >/dev/null 2>&1 && say "Removed Keychain item: $acct"
   done
   rm -rf "$MAIN_DIR" && say "Deleted $MAIN_DIR"
   defaults delete "$MAIN_ID" >/dev/null 2>&1 && say "Deleted preferences"
   tccutil reset All "$MAIN_ID" >/dev/null 2>&1 && say "Reset permissions"
-  if [[ -d /Applications/Dockyard.app ]]; then
-    rm -rf /Applications/Dockyard.app && say "Removed /Applications/Dockyard.app"
+  if [[ -d "/Applications/Widgets Window.app" ]]; then
+    rm -rf "/Applications/Widgets Window.app" && say "Removed /Applications/Widgets Window.app"
   fi
-  say "Done. If you had turned on 'Open at login', also remove Dockyard under System Settings → General → Login Items."
+  say "Done. If you had turned on 'Open at login', also remove Widgets Window under System Settings → General → Login Items."
 }
 
 case "${1:-}" in

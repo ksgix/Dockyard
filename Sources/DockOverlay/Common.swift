@@ -179,7 +179,7 @@ enum Apps {
     }
 }
 
-/// Tokens the Dockyard app saved (Settings → GitHub / TickTick), from the login keychain.
+/// Tokens the Widgets Window app saved (Settings → GitHub / TickTick), from the login keychain.
 /// macOS asks once whether Dock Overlay may read them.
 enum DockyardKeychain {
     static func token(_ account: String) -> String? {

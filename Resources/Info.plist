@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dockyard</string>
+	<string>Widgets Window</string>
 	<key>CFBundleExecutable</key>
-	<string>Dockyard</string>
+	<string>WidgetsWindow</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.dockyard.Dockyard</string>
 	<key>CFBundleName</key>
-	<string>Dockyard</string>
+	<string>Widgets Window</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -30,14 +30,16 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Dockyard shows what Spotify is playing and controls playback, and asks Finder to empty the Trash when you choose to.</string>
+	<string>Widgets Window shows what Spotify is playing and controls playback.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Widgets Window listens to the bass in what Spotify plays, so the album cover can move with it. Nothing is recorded or sent.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Dockyard shows and completes your reminders in the dock.</string>
+	<string>Widgets Window shows and completes the reminders due today.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Dockyard shows and completes your reminders in the dock.</string>
+	<string>Widgets Window shows and completes the reminders due today.</string>
 </dict>
 </plist>

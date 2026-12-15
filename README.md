@@ -1,42 +1,72 @@
-# Dockyard
+<img src="docs/logo.png" width="128" alt="The app's icon: four white squares where two glossy balls almost touch">
 
-A native macOS Dock replacement, built in Swift and SwiftUI. One dark rounded bar holds your apps and a row of live widget cards: weather, music, habits, reminders, GitHub, screen time and battery.
+# Widgets Window
 
-![Dockyard: the bar at the bottom of the screen, with the weather, music, TickTick tasks and habits, reminders, GitHub and battery mini windows open above it](docs/screenshot.png)
+Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focus while the widgets come into focus on top of it: weather, a clock, music, tasks, reminders, habits, GitHub, screen time, battery, your Claude limits and your day from a Polar watch. Press it again and they're gone. Nothing sits on your wallpaper, and nothing is drawn while the widgets are away.
 
-It behaves like the Dock you already know. You can drag items to rearrange them, drag them off to remove them, and right-click for menus. Running apps get a dot, and apps that quit but left something running get a faded one (right-click → Quit stops the rest). Maximised and tiled windows stop at the top of the bar.
+A native macOS app in Swift and SwiftUI.
 
-## Features
+![The widget window over a blurred desktop: a live sky, a round clock, album art, tasks, a calendar page, habits, GitHub contributions, screen time, a battery filling up, Claude limits, and last night's sleep and today's heart rate from a Polar watch](docs/screenshot.png)
 
-- **Apps and cards in one bar.** Pinned apps sit on the left, then running apps that aren't pinned, a thin separator and the cards. If everything won't fit across the screen, the bar scales itself down.
-- **Your Dock's apps, already there.** When Dockyard starts, it pins the apps you keep in Apple's Dock, in the same order. Apps you unpin in Dockyard afterwards stay out.
-- **Trash.** It sits at the right end and shows whether it's full. Click it to open it, drop files on it to delete them (or a disk to eject it), and right-click it to empty it. Dockyard always asks before emptying.
-- **Mini windows.** Hover over a card to see more detail above it. Click the card to keep the mini window open until you click somewhere else. Mini windows hide while you type.
-- **Windows stay above the bar.** Windows you resize, zoom or tile into the bar end at its top edge. A window dropped with its bottom edge on the bar snaps up onto it like a magnet. One pushed past the bottom of the screen stays where you put it, as with Apple's Dock. This needs the Accessibility permission.
-- **Out of the way when you need the space.** The bar can hide automatically, and it can also hide when a full-screen or maximised window covers it. Touch the bottom edge of the screen to bring it back.
-- **Icon colours.** Right-click an app and choose Icon Colour to recolour its icon without replacing it. You can pick mono or one of 11 soft tints. Icon Colour for All Apps is in the bar's right-click menu. You can also set a custom image for any app.
-- **Apple's Dock tucked away.** Dockyard can hide Apple's Dock while it runs, and it puts your settings back when it quits (see [Replacing the macOS Dock](#replacing-the-macos-dock)).
-- **Light on resources.** Data comes from system notifications wherever possible instead of polling. The weather sky, the music bars and long titles only move while the pointer is on the bar or a mini window is open, and stop when nothing is on screen.
+## Using it
 
-## Cards
+- **⌥W** shows and hides the widgets, in any app. You can choose another shortcut in Settings → General.
+- **Esc**, or a click on an empty spot, also hides them. So does anything else that takes the keyboard, such as Spotlight.
+- **⌘R** refreshes every widget at once.
+- They open on the screen your pointer is on. The app you were in stays active, so you can carry on typing when they close.
+- A widget leans under the pointer and catches a soft light there, and each one answers in its own way: clouds make way, the clock's marks reach out, the album cover shifts as if it lay deeper than its buttons, the calendar page lifts its corners, the battery sloshes, and a dot on your heart rate beats as fast as your heart did at that moment. Point at a GitHub square to see that day's count, or at screen time to see each app's time. With Reduce Motion on, nothing moves.
+- Click a widget's title to open the app behind it.
+- The menu bar icon has Show Widgets, Settings and Quit.
 
-![The bar: pinned apps, then the weather, Now Playing, habits, reminders, GitHub, screen time and battery, and app folder cards](docs/bar.png)
+## Widgets
 
-| Card | What it shows | Setup |
+| Widget | What it shows | Setup |
 |---|---|---|
-| Weather | Today's temperature over a live sky (rain falls, the sun turns, stars at night) and the next three days, with the full forecast in the mini window. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city. Celsius or Fahrenheit |
-| Now Playing | Artwork, title, artist, progress, and back / play / forward buttons. A small meter shows the level when you change the volume | None. It follows Spotify and updates instantly. While Spotify is open, the card replaces its app icon; right-click the card to open or quit Spotify. macOS asks once to let Dockyard control it |
-| TickTick Habits | A ring with the share of today's habits done, and how many tasks are left. The mini window lists your open tasks (overdue, today's and undated ones) with circles to tick them off and a trash icon to delete them (with Undo), plus an "Add a task" box with High, Medium and Low flags that adds to your Inbox, and your habits, which you can check off for past days too | Settings → Accounts → TickTick |
-| Reminders | How many are due today or overdue, and the next two. Tick them off on the card | Allow access when macOS asks |
-| GitHub | Contributions today, your streak and a heatmap. With a token it also shows unread notifications | Settings → Accounts: a username (public graph) or a token |
-| App Folder | The first four apps in a 2×2 grid. The mini window shows the whole folder; click an app there to open it | Settings → Widgets → App folder |
-| Screen Time & Battery | A ring of today's active time against a daily goal, plus the battery level and the time left. The card turns orange under 20% and red at 10%. The mini window shows the top apps, and battery health and cycle count | Settings → Widgets → Screen time. Dockyard counts the time itself while it runs, because macOS has no public Screen Time API |
+| Weather | The sky outside, moving (clouds drift, rain falls, stars twinkle, the moon has tonight's phase), the temperature and the next five days. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city |
+| Clock | The time, with sixty marks that light up as the minute passes | None |
+| Music | What Spotify is playing, with a [moving cover](#moving-covers), progress, and previous, play and next | macOS asks once to let Widgets Window control Spotify, and once to let it hear the bass |
+| TickTick tasks | Overdue, today's and undated tasks. Tick them off, delete them (with Undo), or add one to your Inbox with High, Medium or Low importance | Settings → Accounts → TickTick |
+| Calendar and reminders | Today's date and the reminders due today or overdue, which you can tick off. Click the bottom right corner to turn to the next day and the top left one to turn back, or take hold of a corner and pull. Click the big number to come back to today | Allow access when macOS asks |
+| TickTick habits | The last seven days of each habit. Click a square to check in that day or undo it | Settings → Accounts → TickTick |
+| GitHub | Your contribution graph. With a token, unread notifications too | Settings → Accounts: a username or a token |
+| Screen time | Today's active time against a daily goal, and the apps you used most | Settings → Widgets. macOS doesn't share its own Screen Time, so Widgets Window counts how long this Mac's screen is on and unlocked. Time from before it started comes from macOS's power log, without app names. Apple's number can be higher, because it can add your other devices |
+| Polar | Last night's sleep with its stages, your recovery, heart rate from falling asleep until now, workouts over the exact time they took, steps and activity. Point at a workout to see its distance, calories, heart rate, cardio load and time in each zone. It's as new as your watch's last sync, and leaves out what your watch doesn't measure | Settings → Accounts → Polar, see [below](#connecting-polar) |
+| Battery | A tank as full as the battery, and the time left. Orange under 20%, red at 10% | None |
+| Claude limits | How much of your 5-hour and weekly Claude limits is used, and when they reset. The bars burn like fuses: the more you've used, the more embers. Point at one for the exact time it resets. The spark spins while Widgets Window asks for new numbers. Red from 90% | Click Add it on the widget, see [below](#claude-limits) |
 
-**Arranging cards.** Drag apps and cards to rearrange them. To remove one, drag it off the bar and let go once "Remove" shows. To bring a card back, right-click the bar and choose Add Widget. Right-click a card for Refresh, its settings or Remove from Dock. You can also switch cards on or off and reorder them in Settings → Widgets.
+Switch widgets on or off and change their order in Settings → Widgets. Each one goes into the first free spot it fits.
 
-Missing a widget you'd use? Anyone is welcome to add one: see [Contributing](#contributing).
+### Moving covers
 
-The size slider in Settings → General sets the size of the app icons, and cards are 1.7 times as tall.
+The cover fills the widget. When the bass hits, it comes a little towards you, and light in its own colours swells behind it, past the widget's edges. Between hits it's still.
+
+To hear the bass, Widgets Window listens to what Spotify plays. macOS asks you once to allow System Audio Recording. Widgets Window listens to Spotify only, and only while the widgets are open and music plays. It measures how strong the bass is, and doesn't save or send any sound. This needs macOS 14.2 or later.
+
+The cover stays still if you don't allow that, if Spotify plays on another device, or with Reduce Motion on. You can also switch it off in Settings → Widgets → Music.
+
+### Connecting Polar
+
+Polar gives data only to registered API clients, so you create your own. It's free and takes a few minutes.
+
+1. Sign in at [admin.polaraccesslink.com](https://admin.polaraccesslink.com) with your Polar Flow account and create a client. Use `http://localhost:8723/callback` as the redirect URL, and switch on Daily activity data and Exercise data.
+2. Copy its Client ID and Client Secret into Settings → Accounts → Polar, and click Connect Polar.
+3. Allow access on the Polar page that opens in your browser.
+
+Widgets Window only reads from Polar. Polar shares only the workouts you sync after connecting, so earlier ones don't show up. No Polar watch? Switch the widget off in Settings → Widgets, and the others take up its space.
+
+### Claude limits
+
+Claude Code knows how much of your limits is used, in the terminal and in the desktop app. The widget's Add it button copies a small add-on to `~/.claude/skills/dockyard-usage`, and Claude Code loads it in every session you start after that. The add-on writes the two percentages and reset times to a file on your Mac, and Widgets Window reads the file. Widgets Window never uses your Claude sign-in.
+
+When the numbers are more than five minutes old as you open the window, or when you press ⌘R, Widgets Window runs Claude Code's own `/usage` command in the background. That takes about a second, uses none of your limits, and includes what you used elsewhere, such as on claude.ai. If it doesn't work, the widget says how old its numbers are. You need a Claude plan with these limits, such as Pro or Max. To remove the add-on, delete its folder.
+
+## Light on resources
+
+- The window is created when you open it and destroyed when you close it. Each widget is built at its turn in the opening animation, not before.
+- While it's closed, Widgets Window fetches nothing and listens to nothing except app switches and the screen going to sleep, which it needs to count screen time.
+- While it's open, macOS's own compositor moves the sky, the battery and the music bars. Widgets Window itself wakes once a second.
+- The moving cover is animated by macOS itself, one short animation for each bass hit. With music playing, the whole window takes about 1% of one processor core on an M4 Pro. When you pause or close the window, Widgets Window stops listening.
+- With Reduce Motion on, the widgets fade in and stay still.
 
 ## Requirements
 
@@ -49,118 +79,75 @@ The size slider in Settings → General sets the size of the app icons, and card
 ./scripts/build-app.sh --install
 ```
 
-This builds `build/Dockyard.app` and copies it to `/Applications`. The copy in `/Applications` is the one you need for Open Dockyard at login. To build only the app, leave out `--install` and open `build/Dockyard.app` directly.
+This builds `build/Widgets Window.app` and copies it to `/Applications`. The copy in `/Applications` is the one you need for Open Widgets Window at login. To build only the app, leave out `--install` and open `build/Widgets Window.app` directly.
 
-The script signs the app with your Apple Development identity if you have one. That way macOS remembers Dockyard's permissions across rebuilds.
+The script signs the app with your Apple Development identity if you have one. That way macOS remembers Widgets Window's permissions across rebuilds.
 
-### Permissions
+Widgets Window asks for three permissions, each when its widget first needs it: Automation, to show and control Spotify, System Audio Recording, to hear the bass in what Spotify plays, and Reminders. The shortcut needs none. Tokens for GitHub, TickTick and Polar are kept in your login Keychain.
 
-Dockyard asks for each permission only when a feature needs it:
+## Coming from the bar
 
-| Permission | Used for |
-|---|---|
-| Accessibility | Keeping windows above the bar, and opening a Finder window on the current desktop when the others are on another one. Without it, everything else still works |
-| Automation (Spotify) | Showing and controlling what's playing |
-| Automation (Finder) | Emptying the Trash. macOS asks the first time you do it |
-| Reminders | The Reminders card |
+Widgets Window used to be called Dockyard, and was a replacement for Apple's Dock. That version is in the history, up to commit `650a492`. The old name is still in the app's ID, its Keychain items and its data folder, so your settings, accounts and permissions carry over.
 
-Tokens for GitHub and TickTick are kept in your login Keychain.
+If it left Apple's Dock hidden, this version puts the Dock back when it starts. Your city, GitHub user, screen time goal and accounts carry over. The bar's own settings stay in `config.json`, unused and unchanged, so you can go back.
 
-## Replacing the macOS Dock
-
-Turn on Settings → General → **Hide the macOS Dock while Dockyard is running**.
-
-macOS has no API to remove its Dock, so Dockyard does the following:
-
-1. It saves a copy of your Dock settings to `~/Library/Application Support/Dockyard/com.apple.dock.backup.plist`. It does this once, before its first change.
-2. It sets Apple's Dock to auto-hide with a 1000-second delay.
-3. Mission Control always shows Apple's Dock, so Dockyard also makes it as small as possible and moves it to the left edge. It turns off magnification too.
-
-When Dockyard quits, it puts each of these settings back the way it was. This includes being quit with `kill`, from Activity Monitor or by logging out. You can also restore Apple's Dock at any time with the menu bar icon → **Restore macOS Dock**.
-
-If Dockyard didn't quit cleanly, use one of these:
-
-```bash
-./scripts/reset.sh --restore-dock    # turns auto-hide back off
-defaults import com.apple.dock ~/Library/Application\ Support/Dockyard/com.apple.dock.backup.plist && killall Dock   # every Dock setting from the backup
-```
-
-To remove every trace of Dockyard, run `./scripts/reset.sh --everything`. It removes the settings, Keychain tokens, permissions, the login item and the app, and asks before deleting anything.
+To remove every trace of Widgets Window, run `./scripts/reset.sh --everything`. It removes the settings, Keychain tokens, permissions, the login item and the app, and asks before deleting anything.
 
 ## Sandbox mode
 
-You can try Dockyard without it touching anything on your Mac:
+You can try Widgets Window apart from your own settings:
 
 ```bash
 ./scripts/build-app.sh --sandbox
-open "build/Dockyard Sandbox.app"
+open "build/Widgets Window Sandbox.app"
 ```
 
-The sandbox build is a separate app (`app.dockyard.Dockyard.sandbox`) with an orange SANDBOX label on the bar.
-
-| | Normal | Sandbox |
-|---|---|---|
-| Settings | `~/Library/Application Support/Dockyard` | `~/Library/Application Support/Dockyard-Sandbox` |
-| Tokens | login Keychain | a file only you can read, in the sandbox folder |
-| Hide the macOS Dock | available | disabled |
-| Keep windows above the dock | available | disabled |
-| Open at login | available | disabled |
-| macOS permissions | its own entry | a separate entry, reset by the script |
-
-To wipe the sandbox completely (quit it, delete its folder and reset its permissions), run `./scripts/reset.sh`.
+The sandbox build is a separate app (`app.dockyard.Dockyard.sandbox`). It keeps its settings and tokens in `~/Library/Application Support/Dockyard-Sandbox` instead of the normal folder and your Keychain, and it can't open at login. To wipe it completely, run `./scripts/reset.sh`.
 
 The sandbox still uses your real accounts. If you complete a TickTick habit or a reminder there, it's completed for real.
 
 ## Development
 
 ```bash
-swift build && .build/debug/Dockyard
+swift build && .build/debug/WidgetsWindow --open
 ```
-
-Run the app binary with these flags to render or fake things while working on it:
 
 | Flag | Does |
 |---|---|
-| `--demo` | Fills every card with made-up data and changes nothing on your Mac: it saves no settings, leaves Apple's Dock alone and reads none of your accounts. The screenshots above come from it |
-| `--snapshot out.png` | Renders the bar to a PNG after 4 seconds |
-| `--open-card <kind> [--card-snapshot out.png]` | Opens a card's mini window, pinned (`weather`, `nowplaying`, `habits`, `reminders`, `github`, `folder`, `screentime`) |
-| `--sky-snapshot out.png` | Renders every weather sky to one sheet |
-| `--icon-sheet out.png [cell]` | Renders every app icon in every icon colour |
+| `--open` | Shows the widgets at launch |
+| `--demo` | Fills every widget with made-up data. It saves no settings and reads none of your accounts |
+| `--snapshot out.png [1728x1117]` | Draws the window to a picture without showing it, then quits. The screenshot above is `--demo --snapshot` |
+| `--sky <name>`, `--night` | With `--demo`: another sky in the weather widget (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `storm`) |
+| `--sky-snapshot out.png` | Renders every weather sky to one sheet, at the widget's real size |
 | `--fake-battery <percent>` | Shows the battery as if it were at that level, on battery power |
-| `--fake-volume-change` | Shows the volume meter without changing the volume |
-| `--set-icon <bundle id> <image or .app>` | Sets a custom icon, then quits |
 | `--ticktick-check` | Prints the HTTP status of the TickTick calls and how many tasks came back (never the token or task names) |
-
-To remake the screenshots, run `--demo` with `--snapshot`, or with `--open-card` and `--card-snapshot`, for each card.
-
-To log what window limiting does, run `defaults write app.dockyard.Dockyard debugWindowLimiter -bool true`. The log goes to `windowlimiter.log` in the data folder.
 
 ### Layout
 
 ```
-Sources/Dockyard/
-  App/          entry point, menu bar item, debug flags
-  Config/       JSON config, Keychain, TickTick sign-in, Apple's Dock (hide, tuck, restore)
-  Dock/         the bar's panel, app icons and colours, cards, drag and drop, mini windows,
-                keeping windows above the bar
-  Cards/        one file per card: data model + mini window (Cards.swift draws the card faces)
+Sources/WidgetsWindow/
+  App/          entry point, shortcut, menu bar item, debug flags
+  Board/        the window, its opening animation, the layout and the widgets
+  Data/         one file per data source, and Stores, which runs them while the window is open
+  Config/       settings, Keychain, TickTick and Polar sign-in, putting Apple's Dock back
   Settings/     settings window
+claude-code/          the Claude Code add-on for the Claude widget
 Sources/DockTile/     prototype: live Dock-icon tiles (clock, CPU)
 Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in Apple's real Dock
 lab/                  Dock Lab scripts for the VM
 scripts/              build, reset and VM helpers
 ```
 
-### Adding a card
+### Adding a widget
 
-1. Add a case to `WidgetKind` in `Config/ConfigStore.swift`, with its title, symbol and `aspect` (width ÷ height).
-2. Put its model and mini window (`DetailCard { … }`) in `Cards/YourCard.swift`, and have `Cards` own and tick the model.
-3. Draw the card face in `Cards/Cards.swift`, and add it to the switches in `CardFace` and `CardDetail`.
-4. Give it some made-up data in `Support/Demo.swift`, so `--demo` and the screenshots show it too.
+1. Add a case to `BoardKind` in `Board/BoardLayout.swift`, with its size, title and symbol.
+2. Put its data in `Data/`, and let `Stores` own it and tick it.
+3. Draw it in `Board/`, and add it to the switch in `BoardTile`.
+4. Give it some made-up data in `Support/Demo.swift`, so `--demo` shows it too.
 
 ## Dock Lab: experiments with Apple's real Dock, in a VM
 
-`lab/` holds experiments that change Apple's own Dock rather than replace it. They're meant to run in a throwaway macOS virtual machine, so your Mac's Dock is never touched.
+`lab/` holds earlier experiments that change Apple's own Dock. The app doesn't use them. They're meant to run in a throwaway macOS virtual machine, so your Mac's Dock is never touched.
 
 **VM setup (once).**
 
@@ -209,7 +196,7 @@ The agent runs the commands the Mac drops into the shared folder and writes thei
 ./scripts/vm.sh run 'cp -R "files/Clock Tile.app" ~/Applications/ && open ~/Applications/"Clock Tile.app"'
 ```
 
-**Widgets in the real Dock** (`Sources/DockOverlay`, prototype). This approach came before Dockyard's card bar, which replaced it. Apple's Dock keeps every item icon-sized, and floating widgets can't be dragged or removed like Dock items. The card models started here and now live in `Sources/Dockyard/Cards`.
+**Widgets in the real Dock** (`Sources/DockOverlay`, prototype). Apple's Dock keeps every item icon-sized, and floating widgets can't be dragged or removed like Dock items. The widgets' data models started here and now live in `Sources/WidgetsWindow/Data`.
 
 Dock icons are always square, so this prototype cheats:
 
@@ -230,9 +217,9 @@ Dock Overlay needs the Accessibility permission. It falls behind while the Dock 
 
 ## Contributing
 
-Everyone is welcome to add new widgets. A calendar, a pomodoro timer, system stats, a crypto price, your own team's dashboard: if it's useful at a glance, it belongs in the bar. [Adding a card](#adding-a-card) shows the four steps, and the existing cards in `Sources/Dockyard/Cards` are small examples to copy from.
+Everyone is welcome to add new widgets: a pomodoro timer, system stats, your own team's dashboard. [Adding a widget](#adding-a-widget) shows the four steps, and the ones in `Sources/WidgetsWindow/Board` are small examples to copy from.
 
-Open a pull request with your card, or an issue if you have an idea but not the code. Bug fixes and improvements to the existing cards are just as welcome.
+Open a pull request with your widget, or an issue if you have an idea but not the code.
 
 ## License
 

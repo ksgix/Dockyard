@@ -1,5 +1,5 @@
 // TickTick habits: today's progress as rings; check in from the mini window.
-// Uses the official Open API (developer.ticktick.com) with the token Dockyard saved
+// Uses the official Open API (developer.ticktick.com) with the token Widgets Window saved
 // when you connected TickTick (Settings → TickTick).
 import AppKit
 import SwiftUI
@@ -34,7 +34,7 @@ final class Habits: ObservableObject {
 
     func refresh() {
         lastFetch = Date()
-        guard let token = DockyardKeychain.token("ticktick") else { error = "Connect TickTick in Dockyard"; habits = []; return }
+        guard let token = DockyardKeychain.token("ticktick") else { error = "Connect TickTick in Widgets Window"; habits = []; return }
         Task {
             do {
                 let list = try await get("/habit", token) as? [[String: Any]] ?? []
@@ -168,8 +168,8 @@ struct HabitsDetail: View {
     var body: some View {
         DetailCard(title: "Habits · Today", action: ("Open TickTick", { Apps.open("com.TickTick.task.mac") })) {
             if let e = h.error {
-                Text(e == "Connect TickTick in Dockyard"
-                     ? "Connect TickTick in Dockyard (Settings → TickTick). Dock Overlay reads the same sign-in."
+                Text(e == "Connect TickTick in Widgets Window"
+                     ? "Connect TickTick in Widgets Window (Settings → TickTick). Dock Overlay reads the same sign-in."
                      : e)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             } else if h.habits.isEmpty {
