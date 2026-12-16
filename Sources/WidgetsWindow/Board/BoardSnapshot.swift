@@ -9,14 +9,15 @@ enum BoardSnapshot {
 
     static func write(to path: String, size: CGSize) {
         isOn = true
-        // `--show group:Time`: every widget of a group, as large as it usually is. `group:Time:2` is the next sheet.
+        // `--show group:Time`: every widget of a group, as large as it usually is. `group:Time:2` is the next sheet, and `group:Time:1:least` as small as they go.
         var items = ConfigStore.shared.items
         if let i = CommandLine.arguments.firstIndex(of: "--show"), CommandLine.arguments.indices.contains(i + 1), CommandLine.arguments[i + 1].hasPrefix("group:") {
-            let p = CommandLine.arguments[i + 1].components(separatedBy: ":"), want = p.count > 2 ? Int(p[2]) ?? 1 : 1
+            let p = CommandLine.arguments[i + 1].components(separatedBy: ":"), want = p.count > 2 ? Int(p[2]) ?? 1 : 1, small = p.last == "least"
             var sheet = 1
             items = []
             for s in Catalog.all where s.group.rawValue.hasPrefix(p[1]) || p[1] == "All" {
-                func add() -> Bool { BoardGrid.room(w: s.size.w, h: s.size.h, in: items).map { items.append(BoardItem(id: s.id, kind: s.id, at: $0)) } != nil }
+                let size = small ? s.least : s.size
+                func add() -> Bool { BoardGrid.room(w: size.w, h: size.h, in: items).map { items.append(BoardItem(id: s.id, kind: s.id, at: $0)) } != nil }
                 if !add() { if sheet == want { break }; sheet += 1; items = []; _ = add() }
             }
         }

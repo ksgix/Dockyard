@@ -646,8 +646,7 @@ private struct ComicTile: View {
             VStack(alignment: .leading, spacing: 10 * u) {
                 Heading(text: f.title, help: "Open xkcd.com") { Apps.open(url: "https://xkcd.com") }
                 ZStack {
-                    // Black ink on white becomes white on glass.
-                    WebPicture(url: f.image, fill: false) { if f.sample { Image(systemName: "face.smiling").font(.system(size: 60 * u, weight: .thin)).foregroundStyle(.black) } else { Waiting() } }.colorInvert().blendMode(.screen).opacity(over ? 0.15 : 1)
+                    WebPicture(url: f.image, fill: false, ink: true) { if f.sample { Strip() } else { Waiting() } }.opacity(over ? 0.15 : 1)
                     if over { Text(f.joke).font(.system(size: 14 * u)).multilineTextAlignment(.center).minimumScaleFactor(0.6).padding(8 * u).transition(.opacity) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
@@ -655,6 +654,30 @@ private struct ComicTile: View {
             }
         }
         .card(18)
+    }
+}
+
+/// Two people made of sticks, where the newest comic will be.
+private struct Strip: View {
+    var body: some View {
+        Canvas { c, size in
+            let k = min(size.width / 200, size.height / 110)
+            c.translateBy(x: (size.width - 200 * k) / 2, y: (size.height - 110 * k) / 2)
+            c.scaleBy(x: k, y: k)
+            var p = Path()
+            p.addRect(CGRect(x: 1, y: 1, width: 198, height: 108))
+            for (x, way) in [(60.0, 1.0), (140.0, -1.0)] {
+                p.addEllipse(in: CGRect(x: x - 9, y: 42, width: 18, height: 18))
+                p.move(to: CGPoint(x: x, y: 60)); p.addLine(to: CGPoint(x: x, y: 84))
+                p.move(to: CGPoint(x: x - 9, y: 102)); p.addLine(to: CGPoint(x: x, y: 84)); p.addLine(to: CGPoint(x: x + 9, y: 102))
+                p.move(to: CGPoint(x: x - 10 * way, y: 78)); p.addLine(to: CGPoint(x: x, y: 66)); p.addLine(to: CGPoint(x: x + 14 * way, y: 62))
+            }
+            for (y, w) in [(16.0, 70.0), (24.0, 48.0)] { p.move(to: CGPoint(x: 24, y: y)); p.addLine(to: CGPoint(x: 24 + w, y: y)) }
+            p.move(to: CGPoint(x: 128, y: 28)); p.addLine(to: CGPoint(x: 172, y: 28))
+            p.move(to: CGPoint(x: 56, y: 31)); p.addLine(to: CGPoint(x: 59, y: 38))
+            p.move(to: CGPoint(x: 146, y: 33)); p.addLine(to: CGPoint(x: 142, y: 39))
+            c.stroke(p, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+        }
     }
 }
 
@@ -720,7 +743,7 @@ private struct GameRow: View {
     @Environment(\.unit) private var u
     var body: some View {
         let live = game.state == "in"
-        HStack(spacing: 8 * u) {
+        HStack(spacing: 4 * u) {
             side(game.home, right: false)
             VStack(spacing: 1 * u) {
                 if game.state == "pre" { Text(game.date.formatted(date: .omitted, time: .shortened)).font(.system(size: 14 * u, weight: .semibold)).monospacedDigit() } else {
@@ -732,24 +755,31 @@ private struct GameRow: View {
                 }
                 .font(.system(size: 11 * u, weight: .medium)).foregroundStyle(live ? Palette.red : .quiet)
             }
-            .frame(width: 92 * u)
+            .frame(width: 84 * u)
             side(game.away, right: true)
         }
-        .padding(.horizontal, 10 * u).frame(height: 50 * u)
+        .padding(.horizontal, 8 * u).frame(height: 50 * u)
         .background(LinearGradient(colors: [game.home.color.opacity(0.4), .clear, game.away.color.opacity(0.4)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 13 * u, style: .continuous))
         .contentShape(Rectangle()).onTapGesture { if let l = game.link { Apps.open(url: l) } }
         .accessibilityElement(children: .combine)
     }
 
     private func side(_ s: ScoresFeed.Side, right: Bool) -> some View {
-        HStack(spacing: 8 * u) {
+        HStack(spacing: 6 * u) {
             if right { name(s); Spacer(minLength: 0) }
             WebPicture(url: s.logo, fill: false) { Circle().fill(s.color).overlay(Text(s.short.prefix(1)).font(.system(size: 13 * u, weight: .bold))) }.frame(width: 28 * u, height: 28 * u)
             if !right { Spacer(minLength: 0); name(s) }
         }
         .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
     }
-    private func name(_ s: ScoresFeed.Side) -> some View { Text(s.name).font(.system(size: 13 * u, weight: s.won ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
+    /// The three letters from the scoreboard when the whole name has no room.
+    private func name(_ s: ScoresFeed.Side) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(s.name).fixedSize()
+            Text(s.short).fixedSize()
+        }
+        .font(.system(size: 13 * u, weight: s.won ? .bold : .medium)).lineLimit(1)
+    }
 }
 
 private struct RacingTile: View {
@@ -860,6 +890,7 @@ private struct StatusTile: View {
     var body: some View {
         Fed(feed: feed) { f in
             let bad = f.sites.filter { $0.level != "none" && $0.level != "unknown" && $0.level != "maintenance" }
+            ViewThatFits(in: .vertical) {
             VStack(alignment: .leading, spacing: 12 * u) {
                 Heading(text: bad.isEmpty ? "All fine" : bad.count == 1 ? "\(bad[0].name) has trouble" : "\(bad.count) have trouble")
                 Rows(items: f.sites.sorted { ($0.level == "none" ? 1 : 0) < ($1.level == "none" ? 1 : 0) }, height: 30, gap: 6) { s in
@@ -877,9 +908,16 @@ private struct StatusTile: View {
                     .frame(height: 30 * u).contentShape(Rectangle()).onTapGesture { if !s.link.isEmpty { Apps.open(url: s.link) } }
                     .accessibilityElement(children: .combine).accessibilityValue(s.text)
                 }
+                .frame(minHeight: 30 * u)
+            }
+            HStack(spacing: 10 * u) {
+                Circle().fill(bad.isEmpty ? Palette.green : Palette.yellow).frame(width: 10 * u, height: 10 * u).shadow(color: (bad.isEmpty ? Palette.green : Palette.yellow).opacity(0.9), radius: 5 * u)
+                Text(bad.isEmpty ? "All fine" : bad.map(\.name).joined(separator: ", ")).font(.system(size: 15 * u, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
-        .card()
+        .card(18)
     }
 }
 
@@ -889,10 +927,8 @@ private struct RepoTile: View {
     @Environment(\.unit) private var u
     var body: some View {
         Fed(feed: feed) { f in
-            ZStack(alignment: .topTrailing) {
-                Looping(loop: "spin", speed: 0.18) { Corners(points: Corners.star).fill(Palette.yellow.opacity(0.16)) }.frame(width: 150 * u, height: 150 * u).offset(x: 46 * u, y: -46 * u)
+            ZStack {
                 VStack(alignment: .leading, spacing: 4 * u) {
-                    Color.clear.frame(height: 0)
                     TileTitle(text: f.name, help: "Open it on GitHub") { if !f.sample { Apps.open(url: "https://github.com/" + f.name) } }.lineLimit(1).minimumScaleFactor(0.7)
                     Text(f.about).font(.system(size: 12 * u)).foregroundStyle(.quiet).lineLimit(2)
                     Spacer(minLength: 0)
@@ -907,11 +943,17 @@ private struct RepoTile: View {
                     }
                     .font(.system(size: 12 * u, weight: .medium)).foregroundStyle(.quiet).lineLimit(1)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
+            .padding(20 * u)
+            .background(alignment: .topTrailing) {
+                Looping(loop: "spin", speed: 0.18) { Corners(points: Corners.star).fill(Palette.yellow.opacity(0.16)) }.frame(width: 150 * u, height: 150 * u).offset(x: 46 * u, y: -46 * u)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
             .onAppear { shown = f.sample ? f.stars : max(0, f.stars - min(40, f.stars / 10 + 1)); withAnimation(.snappy(duration: 1.2).delay(0.3)) { shown = f.stars } }
             .onChange(of: f.stars) { withAnimation(.snappy) { shown = f.stars } }
         }
-        .card()
+        .card(0)
     }
 }
 

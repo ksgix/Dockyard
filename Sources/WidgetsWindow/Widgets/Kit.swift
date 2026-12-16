@@ -1,6 +1,7 @@
 // What the newer widgets share: showing a feed, headings, charts that draw themselves in,
 // pictures from the web, places, and the dotted world map.
 import AppKit
+import CoreImage
 import SwiftUI
 
 /// A feed's content, or why there's none yet.
@@ -212,18 +213,31 @@ enum Pictures {
 struct WebPicture<Empty: View>: View {
     let url: String?
     var fill = true
+    /// For drawings in black on white: white ink without the paper.
+    var ink = false
     @ViewBuilder let empty: Empty
     @State private var image: NSImage?
 
     var body: some View {
         ZStack {
-            if let i = image ?? url.flatMap({ Pictures.have($0) }) { Image(nsImage: i).resizable().aspectRatio(contentMode: fill ? .fill : .fit).transition(.opacity) } else { empty }
+            if let i = image ?? (ink ? nil : url.flatMap { Pictures.have($0) }) { Image(nsImage: i).resizable().aspectRatio(contentMode: fill ? .fill : .fit).transition(.opacity) } else { empty }
         }
         .task(id: url) {
             guard let url, !url.isEmpty else { image = nil; return }
-            let i = await Pictures.get(url)
+            var i = await Pictures.get(url)
+            if ink { i = i.flatMap(Self.whiteInk) }
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { image = i } }
         }
+    }
+}
+
+private extension WebPicture {
+    static func whiteInk(_ image: NSImage) -> NSImage? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        // Dark becomes opaque white, and white paper becomes nothing.
+        let out = CIImage(cgImage: cg).applyingFilter("CIColorInvert").applyingFilter("CIMaskToAlpha")
+        guard let made = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return NSImage(cgImage: made, size: image.size)
     }
 }
 

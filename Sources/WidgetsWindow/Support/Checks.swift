@@ -1,6 +1,7 @@
 #if DEBUG
 // `WidgetsWindow --sandbox --demo --check`: tries the parts that need no screen, and prints what's wrong.
 import AppKit
+import SwiftUI
 
 @MainActor
 enum Checks {
@@ -12,6 +13,8 @@ enum Checks {
         formulas()
         studio()
         files()
+        readers()
+        widgets()
         print("checked \(count), wrong \(wrong)")
         exit(wrong == 0 ? 0 : 1)
     }
@@ -100,6 +103,113 @@ enum Checks {
         ok("commands count as running", evil.runs && !Design().runs)
         var link = Design(); var l = Layer(); l.tap = Tap(kind: "url", value: "x"); link.layers = [l]
         ok("a link counts as running", link.runs)
+    }
+
+    /// Every widget with every choice, at its smallest, usual and largest size, draws something.
+    private static func widgets() {
+        ok("no two widgets share a name", Set(Catalog.all.map(\.id)).count == Catalog.all.count)
+        for s in Catalog.all {
+            ok("\(s.id) has a symbol", NSImage(systemSymbolName: s.symbol, accessibilityDescription: nil) != nil)
+            ok("\(s.id) sizes fit", s.least.w <= s.size.w && s.least.h <= s.size.h && s.size.w <= s.most.w && s.size.h <= s.most.h && s.most.w <= BoardGrid.columns && s.most.h <= BoardGrid.rows)
+            for o in s.options { if let w = o.when { ok("\(s.id).\(o.id) depends on a real choice", s.options.contains { $0.id == w.id }) } }
+            var tries: [[String: String]] = [[:]]
+            for o in s.options {
+                if case .choice(let values) = o.form {
+                    ok("\(s.id).\(o.id) starts with a real choice", values.contains { $0.value == o.usual })
+                    tries += values.prefix(12).map { [o.id: $0.value] }
+                }
+                if case .toggle = o.form { tries += [[o.id: "1"], [o.id: "0"]] }
+            }
+            for (i, t) in tries.enumerated() {
+                for size in i == 0 ? [s.size, s.least, s.most] : [s.size] { ok("\(s.id) \(t) at \(size) draws", draws(s, size, t)) }
+            }
+        }
+    }
+
+    private static func draws(_ s: WidgetSpec, _ size: WidgetSpec.Size, _ options: [String: String]) -> Bool {
+        let k = 0.5, box = CGSize(width: BoardLayout.length(size.w) * k, height: BoardLayout.length(size.h) * k)
+        let item = BoardItem(id: "check", kind: s.id, at: GridRect(x: 0, y: 0, w: size.w, h: size.h), options: options)
+        let host = NSHostingView(rootView: BoardTile(item: item, stores: .sample, still: true).environment(\.unit, k).frame(width: box.width, height: box.height))
+        host.frame = CGRect(origin: .zero, size: box)
+        host.layoutSubtreeIfNeeded()
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        var seen: Set<Int> = []
+        for x in stride(from: 2, to: rep.pixelsWide, by: 5) {
+            for y in stride(from: 2, to: rep.pixelsHigh, by: 5) {
+                guard let c = rep.colorAt(x: x, y: y) else { continue }
+                seen.insert(Int(c.redComponent * 15) << 12 | Int(c.greenComponent * 15) << 8 | Int(c.blueComponent * 15) << 4 | Int(c.alphaComponent * 15))
+                if seen.count > 3 { return true }
+            }
+        }
+        return false
+    }
+
+    /// Answers in the form each service describes, as most can't be asked without an account.
+    private static func readers() {
+        func json(_ s: String) -> JSON { JSON(try? JSONSerialization.jsonObject(with: Data(s.utf8))) }
+        let c = Calendar.current, today = c.startOfDay(for: Date()), name = Dates.day(today)
+        let iso = ISO8601DateFormatter()
+        let morning = iso.string(from: today.addingTimeInterval(60)), later = iso.string(from: today.addingTimeInterval(1860))
+
+        // Tasks
+        let t = TaskFeed.todoist(json(#"{"results":[{"id":"6X7","content":"Buy milk","due":{"date":"2026-12-16"},"priority":4,"child_order":2},{"id":"6X8","content":"Call","due":{"date":"2026-12-16T15:30:00"},"priority":1},{"id":"6X9","content":"Some day","due":null,"priority":2},{"content":"no id"}],"next_cursor":null}"#))
+        ok("todoist", t.count == 3 && t[0].priority == 5 && t[0].allDay && !t[1].allDay && t[1].due != nil && t[2].due == nil && t[2].priority == 1)
+        let l = TaskFeed.linear(json(#"{"viewer":{"assignedIssues":{"nodes":[{"id":"a","identifier":"ENG-1","title":"Fix","dueDate":"2026-12-16","priority":1,"url":"https://linear.app/x","team":{"id":"t"}}]}}}"#))
+        ok("linear", l.count == 1 && l[0].title == "ENG-1 Fix" && l[0].priority == 5 && l[0].projectId == "t" && l[0].allDay)
+        let a = TaskFeed.asana(json(#"{"data":[{"gid":"1","name":"Write","due_on":"2026-12-17","due_at":null,"permalink_url":"https://app.asana.com/0/1"},{"gid":"2","name":""}]}"#))
+        ok("asana", a.count == 1 && a[0].allDay && a[0].due != nil)
+        let k = TaskFeed.clickup(json(#"{"tasks":[{"id":"9","name":"Ship","due_date":"1765843200000","priority":{"priority":"high"},"list":{"id":"L"},"url":"https://app.clickup.com/t/9"},{"id":"8","name":"Rest","due_date":null,"priority":null,"list":{"id":"L"}}]}"#))
+        ok("clickup", k.count == 2 && k[0].priority == 3 && k[0].due != nil && k[1].due == nil)
+        let g = TaskFeed.github(json(#"[{"id":1,"title":"PR","pull_request":{},"html_url":"https://github.com/x"}]"#), json(#"[{"id":1,"title":"PR","pull_request":{}},{"id":2,"title":"Bug"}]"#))
+        ok("github issues", g.count == 2 && g[0].projectId == "pull" && g[1].projectId == "issue")
+
+        // Health
+        let s = Health.strava(json("{\"id\":123456789012,\"sport_type\":\"TrailRun\",\"start_date\":\"\(morning)\",\"elapsed_time\":1800,\"distance\":5021.4,\"average_heartrate\":151.3,\"max_heartrate\":176,\"suffer_score\":61}"))
+        ok("strava", s?.sport == "Trail run" && s?.symbol == "figure.run" && s?.average == 151 && s?.seconds == 1800 && s?.id == "123456789012")
+        let i = Health.intervals(json("{\"id\":\"i55\",\"type\":\"Ride\",\"start_date\":\"\(morning)\",\"elapsed_time\":3600,\"icu_training_load\":72,\"icu_hr_zones\":[120,135,150,165,172,180,195],\"icu_hr_zone_times\":[600,900,1200,600,200,80,20]}"))
+        ok("intervals workout", i?.zones.count == 5 && i?.zones.last?.seconds == 300 && i?.zones.last?.high == 195 && i?.load == 72)
+        let w = Health.intervals(json("[{\"id\":\"\(name)\",\"sleepSecs\":27000,\"sleepScore\":81.0,\"restingHR\":47,\"steps\":8211,\"readiness\":null}]"), workouts: [], today: [])
+        ok("intervals day", w.day.night?.asleep == 27000 && w.day.night?.score == 81 && w.day.steps == 8211 && w.day.recovery == "47 bpm resting" && w.nights.count == 1)
+        let bed = iso.string(from: today.addingTimeInterval(-3600)), up = iso.string(from: today.addingTimeInterval(6 * 3600))
+        let o = Health.oura(sleep: json("{\"data\":[{\"type\":\"long_sleep\",\"day\":\"\(name)\",\"bedtime_start\":\"\(bed)\",\"bedtime_end\":\"\(up)\",\"total_sleep_duration\":23400,\"sleep_phase_5_min\":\"4221113324\",\"heart_rate\":{\"interval\":300,\"items\":[52,null,50],\"timestamp\":\"\(bed)\"}}]}"),
+                            scores: json("{\"data\":[{\"day\":\"\(name)\",\"score\":77}]}"), ready: json(#"{"data":[{"score":83}]}"#),
+                            moved: json("{\"data\":[{\"day\":\"\(name)\",\"steps\":4000,\"active_calories\":250,\"target_calories\":500}]}"), heart: nil,
+                            trained: json("{\"data\":[{\"id\":\"w\",\"activity\":\"weightlifting\",\"start_datetime\":\"\(morning)\",\"end_datetime\":\"\(later)\",\"calories\":210}]}"))
+        ok("oura night", o.day.night?.score == 77 && o.day.night?.stages.map(\.stage) == [.awake, .light, .deep, .rem, .light, .awake] && o.day.night?.beats.count == 2)
+        ok("oura day", o.day.steps == 4000 && o.day.activity == 50 && o.day.recovery == "Readiness 83" && o.workouts.first?.symbol == "figure.strengthtraining.traditional")
+        let h = Health.whoop(sleep: json("{\"records\":[{\"nap\":false,\"start\":\"\(bed)\",\"end\":\"\(up)\",\"score\":{\"stage_summary\":{\"total_light_sleep_time_milli\":10800000,\"total_slow_wave_sleep_time_milli\":5400000,\"total_rem_sleep_time_milli\":7200000},\"sleep_performance_percentage\":91.0}}]}"),
+                             trained: json("{\"records\":[{\"id\":\"u\",\"sport_name\":\"running\",\"start\":\"\(morning)\",\"end\":\"\(later)\",\"score\":{\"average_heart_rate\":140,\"max_heart_rate\":170,\"kilojoule\":1255.2,\"zone_durations\":{\"zone_two_milli\":600000}}}]}"),
+                             rest: json(#"{"records":[{"score":{"recovery_score":66.0,"resting_heart_rate":49.0}}]}"#))
+        ok("whoop", h.day.night?.asleep == 23400 && h.day.night?.score == 91 && h.day.recovery == "Recovery 66%, 49 bpm resting" && h.workouts.first?.calories == 300 && h.workouts.first?.zones[1].seconds == 600)
+        let p = DateFormatter()
+        p.locale = Locale(identifier: "en_US_POSIX"); p.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
+        func at(_ s: Double) -> String { p.string(from: today.addingTimeInterval(s)) }
+        let apple = Health.apple([json("""
+        {"data":{"metrics":[{"name":"step_count","units":"count","data":[{"qty":300,"date":"\(at(60))"},{"qty":200.4,"date":"\(at(120))"},{"qty":999,"date":"\(at(-90000))"}]},
+        {"name":"heart_rate","data":[{"Min":50,"Avg":55,"Max":60,"date":"\(at(60))"}]},{"name":"resting_heart_rate","data":[{"qty":51,"date":"\(at(-90000))"}]},
+        {"name":"sleep_analysis","data":[{"startDate":"\(at(-3600))","endDate":"\(at(0))","value":"Core"},{"startDate":"\(at(0))","endDate":"\(at(1800))","value":"Deep"},{"startDate":"\(at(1800))","endDate":"\(at(2000))","value":"Awake"},{"startDate":"\(at(-3600))","endDate":"\(at(2000))","value":"In Bed"}]}],
+        "workouts":[{"id":"x","name":"Outdoor Run","start":"\(at(60))","end":"\(at(1860))","activeEnergyBurned":{"qty":1000,"units":"kJ"},"distance":{"qty":2,"units":"mi"},"heartRate":{"avg":{"qty":140},"max":{"qty":160}}}]}}
+        """), json("""
+        {"data":{"metrics":[{"name":"step_count","data":[{"qty":300,"date":"\(at(60))"}]},{"name":"sleep_analysis","data":[{"totalSleep":6.5,"sleepStart":"\(at(-90000))","sleepEnd":"\(at(-64000))"}]}]}}
+        """)])
+        ok("apple steps counted once", apple.day.steps == 500)
+        ok("apple nights", apple.nights.count == 2 && apple.day.night?.asleep == 5400 && apple.nights.first?.asleep == 23400)
+        ok("apple workout", apple.workouts.first.map { $0.symbol == "figure.run" && $0.calories == 239 && Int($0.distance ?? 0) == 3218 && $0.average == 140 } == true)
+        ok("nothing in, nothing out", Health.apple([json("{}")]).day.isEmpty && TaskFeed.todoist(json("[]")).isEmpty && Health.strava(json("{}")) == nil)
+        ok("a minute's beats", Health.minutes([0, 1, 60, 61], [100, 120, 90, 0], from: today).map(\.bpm) == [120, 90])
+
+        // Others
+        let coding = CodingFeed(key: "", sample: false)
+        coding.read(json(#"{"data":[{"grand_total":{"total_seconds":60}},{"grand_total":{"total_seconds":7200.5},"languages":[{"name":"Swift","total_seconds":7000}],"projects":[{"name":"p"}]}]}"#))
+        ok("wakatime", coding.total == 7200.5 && coding.week.count == 2 && coding.languages.first?.id == "Swift" && coding.project == "p")
+        let steam = SteamFeed(key: "", sample: false)
+        steam.read(json(#"{"response":{"total_count":1,"games":[{"appid":620,"name":"Portal 2","playtime_2weeks":90,"playtime_forever":1000}]}}"#))
+        ok("steam", steam.games.first?.id == 620 && steam.games.first?.lately == 90)
+        let home = HomeFeed(key: "", sample: false)
+        home.read(json(#"[{"entity_id":"light.a","state":"on","attributes":{"friendly_name":"Lamp"}},{"entity_id":"sensor.t","state":"21.5","attributes":{"device_class":"temperature","unit_of_measurement":"°C"}},{"entity_id":"sun.sun","state":"above"}]"#))
+        ok("home assistant", home.things.map(\.id) == ["light.a", "sensor.t"] && home.things[0].switches && !home.things[1].switches)
+        ok("apple music picture", NowPlaying.picture("«data tdta" + (NSImage(size: NSSize(width: 2, height: 2), flipped: false) { _ in true }.tiffRepresentation ?? Data()).map { String(format: "%02X", $0) }.joined() + "»") != nil && NowPlaying.picture("missing value") == nil && NowPlaying.picture("«data tdtaZZ»") == nil)
     }
 }
 #endif

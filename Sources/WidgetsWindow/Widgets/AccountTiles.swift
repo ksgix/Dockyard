@@ -238,7 +238,7 @@ private struct HomeTile: View {
             if f.things.isEmpty { Text("Nothing with these names in Home Assistant.").font(.system(size: 13 * u)).foregroundStyle(.quiet).frame(maxWidth: .infinity, maxHeight: .infinity) } else {
                 GeometryReader { g in
                     let gap = 10 * u, across = max(1, Int((g.size.width + gap) / (128 * u))), w = (g.size.width - gap * CGFloat(across - 1)) / CGFloat(across)
-                    let down = max(1, Int((g.size.height + gap) / (90 * u))), h = (g.size.height - gap * CGFloat(down - 1)) / CGFloat(down)
+                    let down = max(1, Int((g.size.height + gap) / (86 * u))), h = (g.size.height - gap * CGFloat(down - 1)) / CGFloat(down)
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: gap), count: across), spacing: gap) {
                         ForEach(f.things.prefix(across * down)) { t in
                             if t.switches { Button { f.press(t) } label: { Face(thing: t).frame(height: h) }.buttonStyle(PressScale()) } else { Face(thing: t).frame(height: h) }
@@ -247,7 +247,7 @@ private struct HomeTile: View {
                 }
             }
         }
-        .card(16)
+        .card(12)
     }
 
     private struct Face: View {
@@ -255,7 +255,7 @@ private struct HomeTile: View {
         @Environment(\.unit) private var u
         var body: some View {
             let kind = thing.id.prefix { $0 != "." }, glow = kind == "light" ? Palette.yellow : Palette.green
-            VStack(alignment: .leading, spacing: 2 * u) {
+            VStack(alignment: .leading, spacing: 1 * u) {
                 if thing.switches {
                     Image(systemName: kind == "light" ? (thing.isOn ? "lightbulb.fill" : "lightbulb") : kind == "fan" ? "fan.fill" : kind == "scene" ? "sparkles" : "power").font(.system(size: 19 * u)).foregroundStyle(thing.isOn ? glow : .quiet)
                         .shadow(color: thing.isOn ? glow.opacity(0.9) : .clear, radius: 9 * u).contentTransition(.symbolEffect(.replace))
@@ -266,7 +266,7 @@ private struct HomeTile: View {
                 Text(thing.name).font(.system(size: 13 * u, weight: .semibold)).lineLimit(1)
                 Text(thing.switches ? (["scene", "script"].contains(String(kind)) ? "Start" : thing.isOn ? "On" : "Off") : thing.kind.capitalized).font(.system(size: 11 * u)).foregroundStyle(.quiet)
             }
-            .padding(11 * u).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 11 * u).padding(.vertical, 7 * u).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 15 * u, style: .continuous).fill(thing.isOn ? glow.opacity(0.2) : .white.opacity(0.08)))
             .contentShape(Rectangle())
         }
