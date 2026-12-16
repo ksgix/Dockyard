@@ -6,9 +6,9 @@ Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focu
 
 A native macOS app in Swift and SwiftUI.
 
-[![The trailer: ⌥W opens the widgets, light swells behind an album cover, widgets lean under the pointer, and a calendar page turns by its corner](docs/trailer.webp)](docs/trailer.mp4)
+[![The trailer: ⌥W opens the widgets, light swells behind an album cover, widgets lean under the pointer, and a calendar page turns by its corner](docs/trailer.webp)](https://cdn.jsdelivr.net/gh/ksgix/Widgets-Window-MacOS@04a6440/docs/trailer.mp4)
 
-[Watch the trailer with sound](docs/trailer.mp4) (24 seconds). The widgets are the real app with made-up data. The desktop and the music were made for the film.
+[Watch the trailer with sound](https://cdn.jsdelivr.net/gh/ksgix/Widgets-Window-MacOS@04a6440/docs/trailer.mp4) (24 seconds). The widgets are the real app with made-up data. The desktop and the music were made for the film.
 
 ![The widget window over a blurred desktop: a live sky, a round clock, album art, tasks, a calendar page, habits, GitHub contributions, screen time, a battery filling up, Claude limits, and last night's sleep and today's heart rate from a Polar watch](docs/screenshot.png)
 
