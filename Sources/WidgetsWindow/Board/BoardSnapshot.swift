@@ -9,14 +9,30 @@ enum BoardSnapshot {
 
     static func write(to path: String, size: CGSize) {
         isOn = true
-        let model = BoardModel(items: ConfigStore.shared.items)
+        // `--show group:Time`: every widget of a group, as large as it usually is. `group:Time:2` is the next sheet.
+        var items = ConfigStore.shared.items
+        if let i = CommandLine.arguments.firstIndex(of: "--show"), CommandLine.arguments.indices.contains(i + 1), CommandLine.arguments[i + 1].hasPrefix("group:") {
+            let p = CommandLine.arguments[i + 1].components(separatedBy: ":"), want = p.count > 2 ? Int(p[2]) ?? 1 : 1
+            var sheet = 1
+            items = []
+            for s in Catalog.all where s.group.rawValue.hasPrefix(p[1]) || p[1] == "All" {
+                func add() -> Bool { BoardGrid.room(w: s.size.w, h: s.size.h, in: items).map { items.append(BoardItem(id: s.id, kind: s.id, at: $0)) } != nil }
+                if !add() { if sheet == want { break }; sheet += 1; items = []; _ = add() }
+            }
+        }
+        // `--set chess.user=someone`, any number of times: an option for the widgets in the picture.
+        for (i, a) in CommandLine.arguments.enumerated() where a == "--set" && CommandLine.arguments.indices.contains(i + 1) {
+            let p = CommandLine.arguments[i + 1].split(separator: "=", maxSplits: 1).map(String.init), k = p[0].components(separatedBy: ".")
+            if p.count == 2, k.count == 2, let n = items.firstIndex(where: { $0.kind == k[0] }) { items[n].options[k[1]] = p[1] }
+        }
+        let model = BoardModel(items: items)
         Stores.shared.screenTime.seconds = Demo.isOn ? [:] : Stores.shared.screenTime.seconds
         Stores.shared.activate(model.items)
         model.showAll()
         // `--show edit`, `add`, `options:weather` or `settings:gallery`: another state to draw.
         let args = CommandLine.arguments
         let show = args.firstIndex(of: "--show").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1].components(separatedBy: ":") : nil } ?? []
-        if let s = show.first, s != "settings", s != "studio" {
+        if let s = show.first, s != "settings", s != "studio", s != "group" {
             model.follow()
             model.edit(true)
             if s == "add" { model.add(true) }
@@ -39,7 +55,7 @@ enum BoardSnapshot {
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFrontRegardless()
-        DispatchQueue.main.asyncAfter(deadline: .now() + (Demo.isOn ? 2 : 6)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Demo.isOn ? 2 : 15)) {
             if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                 host.cacheDisplay(in: host.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

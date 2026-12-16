@@ -53,6 +53,11 @@ final class LoopView: NSView {
         case "breathe": a = CAKeyframeAnimation(keyPath: "transform"); a.values = [size(1), size(1.05), size(1)]; time = 5
         case "float": a = CAKeyframeAnimation(keyPath: "transform"); a.values = [0, -0.09, 0].map { NSValue(caTransform3D: CATransform3DMakeTranslation(0, bounds.height * $0, 0)) }; time = 3.6
         case "swing": a = CAKeyframeAnimation(keyPath: "transform"); a.values = [turn(-9), turn(9), turn(-9)]; time = 2.4
+        // Larger than its frame all the time, so a moving picture never shows an edge.
+        case "drift":
+            a = CAKeyframeAnimation(keyPath: "transform"); time = 40
+            func at(_ s: Double, _ x: Double, _ y: Double) -> NSValue { about(CATransform3DConcat(CATransform3DMakeScale(s, s, 1), CATransform3DMakeTranslation(bounds.width * x, bounds.height * y, 0))) }
+            a.values = [at(1.06, 0.02, 0.02), at(1.18, -0.06, -0.04), at(1.06, 0.02, 0.02)]
         case "blink": a = CAKeyframeAnimation(keyPath: "opacity"); a.values = [1, 0.15, 1]; time = 1.6
         default: return
         }
@@ -150,13 +155,13 @@ final class ParticlesView: NSView {
         let key = "\(wanted)\(bounds.size)"
         guard bounds.width > 1, key != now else { return }
         now = key
-        let w = bounds.width, h = bounds.height, up = wanted.style == "bubbles" || wanted.style == "sparks"
+        let w = bounds.width, h = bounds.height, up = wanted.style == "bubbles" || wanted.style == "sparks", all = wanted.style == "stars" || wanted.style == "fireflies"
         emitter.frame = bounds
-        emitter.emitterShape = wanted.style == "stars" ? .rectangle : .line
+        emitter.emitterShape = all ? .rectangle : .line
         emitter.emitterMode = .surface
-        emitter.emitterPosition = CGPoint(x: w / 2, y: wanted.style == "stars" ? h / 2 : up ? -6 : h + 6)
-        emitter.emitterSize = CGSize(width: w, height: wanted.style == "stars" ? h : 1)
-        emitter.renderMode = wanted.style == "sparks" ? .additive : .unordered
+        emitter.emitterPosition = CGPoint(x: w / 2, y: all ? h / 2 : up ? -6 : h + 6)
+        emitter.emitterSize = CGSize(width: w, height: all ? h : 1)
+        emitter.renderMode = wanted.style == "sparks" || wanted.style == "fireflies" ? .additive : .unordered
         let c = CAEmitterCell()
         c.contents = Self.dot
         c.color = wanted.color.cgColor
@@ -168,6 +173,8 @@ final class ParticlesView: NSView {
             c.birthRate = 7 * area; c.lifetime = 4; c.velocity = 0; c.scale = 0.1 * k; c.scaleRange = 0.07 * k; c.alphaSpeed = -0.25
         case "bubbles":
             c.birthRate = 5 * area; c.lifetime = Float(h / 26) + 2; c.velocity = 30; c.velocityRange = 14; c.emissionLongitude = .pi / 2; c.emissionRange = 0.3; c.scale = 0.3 * k; c.scaleRange = 0.22 * k
+        case "fireflies":
+            c.birthRate = 5 * area; c.lifetime = 6; c.lifetimeRange = 2; c.velocity = 12; c.velocityRange = 10; c.emissionRange = .pi * 2; c.scale = 0.04 * k; c.scaleRange = 0.04 * k; c.scaleSpeed = 0.05 * k; c.alphaSpeed = -0.16
         case "sparks":
             c.birthRate = 12 * area; c.lifetime = 3; c.velocity = h / 3; c.velocityRange = h / 5; c.emissionLongitude = .pi / 2; c.emissionRange = 0.7; c.scale = 0.12 * k; c.scaleRange = 0.07 * k; c.alphaSpeed = -0.33
         default:

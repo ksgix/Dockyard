@@ -170,7 +170,7 @@ private struct LayerInspector: View {
         case .glow: Part("Moving colours") { LabeledContent("Speed") { Slider(value: bind(\.speed), in: 0.2...6) }; outline }
         case .particles:
             Part("Particles") {
-                choice("Kind", \.text, [("snow", "Snow"), ("stars", "Stars"), ("sparks", "Sparks"), ("bubbles", "Bubbles")])
+                choice("Kind", \.text, [("snow", "Snow"), ("stars", "Stars"), ("fireflies", "Fireflies"), ("sparks", "Sparks"), ("bubbles", "Bubbles")])
                 LabeledContent("Size") { Slider(value: bind(\.line), in: 0.5...8) }
                 LabeledContent("Speed") { Slider(value: bind(\.speed), in: 0.2...4) }
             }

@@ -352,11 +352,18 @@ struct Line: Shape {
         let dots = values.enumerated().map { i, v in
             CGPoint(x: r.minX + r.width * CGFloat(i) / CGFloat(values.count - 1), y: r.maxY - r.height * CGFloat(min(1, max(0, (v - low) / (high - low)))))
         }
+        // Slopes that never overshoot: flat where the line turns, and at most three times as steep as either side.
+        let steps = (1..<dots.count).map { (dots[$0].y - dots[$0 - 1].y) / max(0.0001, dots[$0].x - dots[$0 - 1].x) }
+        let slopes = dots.indices.map { i -> CGFloat in
+            guard i > 0, i < dots.count - 1 else { return i == 0 ? steps[0] : steps[steps.count - 1] }
+            let a = steps[i - 1], b = steps[i]
+            return a * b <= 0 ? 0 : 2 * a * b / (a + b)
+        }
         return Path { p in
             p.move(to: dots[0])
             for i in 1..<dots.count {
-                let a = dots[i - 1], b = dots[i], m = (a.x + b.x) / 2
-                p.addCurve(to: b, control1: CGPoint(x: m, y: a.y), control2: CGPoint(x: m, y: b.y))
+                let a = dots[i - 1], b = dots[i], third = (b.x - a.x) / 3
+                p.addCurve(to: b, control1: CGPoint(x: a.x + third, y: a.y + slopes[i - 1] * third), control2: CGPoint(x: b.x - third, y: b.y - slopes[i] * third))
             }
             if closed { p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath() }
         }
@@ -395,13 +402,16 @@ struct MonthGrid: View {
     let date: Date
     var style = AnyShapeStyle(.white)
     var accent = Color.accentColor
+    var marksToday = true
+    /// Days with a dot under them.
+    var busy: Set<Int> = []
 
     var body: some View {
         GeometryReader { g in
             let c = Calendar.current
             let first = c.dateInterval(of: .month, for: date)?.start ?? date
             let lead = (c.component(.weekday, from: first) - c.firstWeekday + 7) % 7
-            let count = c.range(of: .day, in: .month, for: date)?.count ?? 30, today = c.component(.day, from: date)
+            let count = c.range(of: .day, in: .month, for: date)?.count ?? 30, today = marksToday ? c.component(.day, from: date) : 0
             let rows = (lead + count + 6) / 7, w = g.size.width / 7, h = g.size.height / CGFloat(rows + 1), font = min(w, h) * 0.52
             let names = c.veryShortStandaloneWeekdaySymbols
             ZStack(alignment: .topLeading) {
@@ -415,6 +425,7 @@ struct MonthGrid: View {
                         .foregroundStyle(d == today ? AnyShapeStyle(.white) : style)
                         .frame(width: w, height: h)
                         .background { if d == today { Circle().fill(accent).frame(width: min(w, h) * 0.94, height: min(w, h) * 0.94) } }
+                        .overlay(alignment: .bottom) { if busy.contains(d), d != today { Circle().fill(accent).frame(width: font * 0.26, height: font * 0.26).offset(y: font * 0.06) } }
                         .offset(x: CGFloat(i % 7) * w, y: CGFloat(i / 7 + 1) * h)
                 }
             }
