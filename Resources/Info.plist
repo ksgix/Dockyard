@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -30,9 +30,15 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Widgets Window shows what Spotify is playing and controls playback.</string>
+	<string>Widgets Window shows what Spotify or Apple Music is playing and controls it.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Widgets Window shows your next events in the Agenda widget.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Widgets Window shows your next events in the Agenda widget.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Widgets Window talks to your own Home Assistant for the Home widget.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSAudioCaptureUsageDescription</key>
@@ -41,5 +47,40 @@
 	<string>Widgets Window shows and completes the reminders due today.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>Widgets Window shows and completes the reminders due today.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Widget</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>app.dockyard.widget</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>app.dockyard.widget</string>
+			<key>UTTypeDescription</key>
+			<string>Widget for Widgets Window</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>widget</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

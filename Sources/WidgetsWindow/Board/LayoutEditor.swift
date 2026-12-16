@@ -120,12 +120,18 @@ final class LayoutEditor: ObservableObject {
         apply(pages)
     }
 
-    func undo() { step(&past, &future) }
-    func redo() { step(&future, &past) }
+    func undo() {
+        guard let pages = past.popLast() else { return }
+        future.append(store.config.pages)
+        show(pages)
+    }
+    func redo() {
+        guard let pages = future.popLast() else { return }
+        past.append(store.config.pages)
+        show(pages)
+    }
 
-    private func step(_ from: inout [[BoardPage]], _ to: inout [[BoardPage]]) {
-        guard let pages = from.popLast() else { return }
-        to.append(store.config.pages)
+    private func show(_ pages: [BoardPage]) {
         typing = nil
         apply(pages)
         if item(selected) == nil { selected = nil }

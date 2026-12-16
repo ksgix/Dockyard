@@ -167,7 +167,7 @@ enum Catalog {
                    services: { _ in [.github] }, sources: { [$0.stores.githubSource] }) { GitHubTile(gh: $0.stores.github) },
         WidgetSpec("screentime", "Screen time", "hourglass", .mac, "Today's time at the Mac, and in which apps", size: (2, 2), most: (5, 5)) { ScreenTimeTile(st: $0.stores.screenTime) },
         WidgetSpec("battery", "Battery", "battery.75percent", .mac, "The charge as a liquid that sways", size: (3, 2), least: (2, 1), most: (6, 4),
-                   sources: { [$0.stores.batterySource] }) { _ in BatteryTile(battery: .shared) },
+                   sources: { [$0.stores.batterySource] }) { BatteryTile(battery: Demo.isOn || $0.feeds.sample ? .sample : .shared) },
         WidgetSpec("claude", "Claude", "sparkle", .code, "How much of your Claude limits is used", size: (4, 1), most: (8, 2),
                    sources: { [$0.stores.claudeSource] }) { ClaudeTile(usage: $0.stores.claude) },
     ]

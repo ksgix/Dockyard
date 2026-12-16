@@ -53,7 +53,7 @@ enum StudioData {
         func passed(_ p: Calendar.Component) -> Value { c.dateInterval(of: p, for: now).map { .number(100 * now.timeIntervalSince($0.start) / $0.duration) } ?? .none }
         func past(_ k: String, _ by: Double = 1) -> Value { .list((stores.mac.past[k] ?? []).map { $0 * by }) }
         func text(_ s: String) -> Value { s.isEmpty ? .none : .text(s) }
-        let np = stores.nowPlaying, mac = stores.mac, sample = stores.feeds.sample
+        let np = stores.nowPlaying, mac = stores.mac, sample = stores.feeds.sample, battery = sample || Demo.isOn ? Battery.sample : .shared
         if name.hasPrefix("my.") { return my[String(name.dropFirst(3))].map { .text($0) } ?? .none }
         if name.hasPrefix("run.") { return runs[String(name.dropFirst(4))].map { .text($0) } ?? (sample ? .text("What the command says") : .none) }
         switch name {
@@ -71,10 +71,10 @@ enum StudioData {
         case "year.passed": return passed(.year)
         case "moon.name": return .text(Astro.moonName(now))
         case "moon.light": return .number(100 * Astro.moonLight(now))
-        case "battery.level": return Battery.shared.present ? .number(Battery.shared.level * 100) : .none
-        case "battery.charging": return .truth(Battery.shared.charging)
-        case "battery.plugged": return .truth(Battery.shared.pluggedIn)
-        case "battery.left": return Battery.shared.minutesLeft.map { .number(Double($0) * 60) } ?? .none
+        case "battery.level": return battery.present ? .number(battery.level * 100) : .none
+        case "battery.charging": return .truth(battery.charging)
+        case "battery.plugged": return .truth(battery.pluggedIn)
+        case "battery.left": return battery.minutesLeft.map { .number(Double($0) * 60) } ?? .none
         case "cpu": return .number(mac.cpu * 100)
         case "cpu.past": return past("cpu", 100)
         case "gpu": return mac.gpu.map { .number($0 * 100) } ?? .none

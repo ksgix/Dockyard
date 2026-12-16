@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKey.shared.register(ConfigStore.shared.config.shortcut)
         setupStatusItem()
         NSApp.mainMenu = Self.keyMenu()
+        #if DEBUG
+        if args.contains("--drive") { Drive.run(); return }
+        if args.contains("--idle") { Drive.idle(); return }
+        #endif
         if args.contains("--open") { Board.shared.open() }
     }
 

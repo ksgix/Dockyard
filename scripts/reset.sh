@@ -55,7 +55,7 @@ wipe_everything() {
   echo "This removes ALL Widgets Window data from this Mac:"
   echo "  - restores your macOS Dock settings"
   echo "  - deletes $MAIN_DIR and $SANDBOX_DIR"
-  echo "  - deletes Widgets Window's tokens from your login Keychain (GitHub, TickTick, Polar)"
+  echo "  - deletes Widgets Window's tokens from your login Keychain (GitHub, TickTick, Polar and the others you connected)"
   echo "  - resets its permissions and removes /Applications/Widgets Window.app"
   read -r -p "Continue? [y/N] " answer
   [[ "$answer" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -63,9 +63,10 @@ wipe_everything() {
   pkill -f "/Widgets Window.app/Contents/MacOS/WidgetsWindow" 2>/dev/null && say "Quit Widgets Window"
   restore_dock
   wipe_sandbox
-  for acct in github ticktick tickTickSecret polar polarSecret; do
-    security delete-generic-password -s Dockyard -a "$acct" >/dev/null 2>&1 && say "Removed Keychain item: $acct"
-  done
+  # Every account the app saved has the same service name.
+  local tokens=0
+  while security delete-generic-password -s Dockyard >/dev/null 2>&1; do tokens=$((tokens + 1)); done
+  say "Removed $tokens Keychain items"
   rm -rf "$MAIN_DIR" && say "Deleted $MAIN_DIR"
   defaults delete "$MAIN_ID" >/dev/null 2>&1 && say "Deleted preferences"
   tccutil reset All "$MAIN_ID" >/dev/null 2>&1 && say "Reset permissions"

@@ -2,7 +2,7 @@
 
 # Widgets Window
 
-Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focus while the widgets come into focus on top of it: weather, a clock, music, tasks, reminders, habits, GitHub, screen time, battery, your Claude limits and your day from a Polar watch. Press it again and they're gone. Nothing sits on your wallpaper, and nothing is drawn while the widgets are away.
+Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focus while the widgets come into focus on top of it. There are 64 of them, from weather, music and tasks to the space station, your sleep and last night's scores. Put them where you like, or draw your own in the studio. Press it again and they're gone. Nothing sits on your wallpaper, and nothing is drawn while the widgets are away.
 
 A native macOS app in Swift and SwiftUI.
 
@@ -16,25 +16,75 @@ A native macOS app in Swift and SwiftUI.
 - They open on the screen your pointer is on. The app you were in stays active, so you can carry on typing when they close.
 - A widget leans under the pointer and catches a soft light there, and each one answers in its own way: clouds make way, the clock's marks reach out, the album cover shifts as if it lay deeper than its buttons, the calendar page lifts its corners, the battery sloshes, and a dot on your heart rate beats as fast as your heart did at that moment. Point at a GitHub square to see that day's count, or at screen time to see each app's time. With Reduce Motion on, nothing moves.
 - Click a widget's title to open the app behind it.
-- The menu bar icon has Show Widgets, Settings and Quit.
+- The menu bar icon has Show Widgets, Edit Widgets, Widget Studio, Settings and Quit.
+
+## Making it yours
+
+Press **⌘E** while the widgets are open, or click the small sliders at the bottom.
+
+- **Drag** a widget to move it. The others make way. Drag its lower right corner to resize it.
+- **Click** it for its options: which city, which app the data comes from, colours, and so on. Right-click it to duplicate it or to move it to another page.
+- The **cross** removes it, as does the Delete key. **⌘Z** and **⇧⌘Z** undo and redo.
+- **Add widget** opens the gallery, where you can search for a widget or an app.
+- **Pages** hold different sets, for example one for work and one for home. The arrow keys turn them.
+
+Settings → Layout does the same in a small copy of your screen. Settings → General has how dark it gets behind the widgets, how large they are and how they appear.
 
 ## Widgets
 
-| Widget | What it shows | Setup |
-|---|---|---|
-| Weather | The sky outside, moving (clouds drift, rain falls, stars twinkle, the moon has tonight's phase), the temperature and the next five days. Data from [Open-Meteo](https://open-meteo.com), no key needed | Settings → Weather: search for a city, or leave it on your time zone's city |
-| Clock | The time, with sixty marks that light up as the minute passes | None |
-| Music | What Spotify is playing, with a [moving cover](#moving-covers), progress, and previous, play and next | macOS asks once to let Widgets Window control Spotify, and once to let it hear the bass |
-| TickTick tasks | Overdue, today's and undated tasks. Tick them off, delete them (with Undo), or add one to your Inbox with High, Medium or Low importance | Settings → Accounts → TickTick |
-| Calendar and reminders | Today's date and the reminders due today or overdue, which you can tick off. Click the bottom right corner to turn to the next day and the top left one to turn back, or take hold of a corner and pull. Click the big number to come back to today | Allow access when macOS asks |
-| TickTick habits | The last seven days of each habit. Click a square to check in that day or undo it | Settings → Accounts → TickTick |
-| GitHub | Your contribution graph. With a token, unread notifications too | Settings → Accounts: a username or a token |
-| Screen time | Today's active time against a daily goal, and the apps you used most | Settings → Widgets. macOS doesn't share its own Screen Time, so Widgets Window counts how long this Mac's screen is on and unlocked. Time from before it started comes from macOS's power log, without app names. Apple's number can be higher, because it can add your other devices |
-| Polar | Last night's sleep with its stages, your recovery, heart rate from falling asleep until now, workouts over the exact time they took, steps and activity. Point at a workout to see its distance, calories, heart rate, cardio load and time in each zone. It's as new as your watch's last sync, and leaves out what your watch doesn't measure | Settings → Accounts → Polar, see [below](#connecting-polar) |
-| Battery | A tank as full as the battery, and the time left. Orange under 20%, red at 10% | None |
-| Claude limits | How much of your 5-hour and weekly Claude limits is used, and when they reset. The bars burn like fuses: the more you've used, the more embers. Point at one for the exact time it resets. The spark spins while Widgets Window asks for new numbers. Red from 90% | Click Add it on the widget, see [below](#claude-limits) |
+| Group | Widgets |
+|---|---|
+| Time | Clock, world clocks, sweeping clock, flip clock, word clock, focus timer, countdown, the year in dots, month |
+| Sky and weather | Weather with a moving sky, next 24 hours, air quality, sun path, moon, space station, earthquakes, rocket launches |
+| Music | Music with a [moving cover](#moving-covers), a record player, now playing |
+| Health | Your day (sleep, heart rate, workouts, steps), training week, sleep |
+| Tasks | Tasks, calendar and reminders, habits, agenda |
+| Your Mac | Screen time, battery, processor, memory, network, disk, busiest apps, device batteries, uptime, volume, apps, shortcuts, recent files, home |
+| Code | GitHub, a repository, [Claude limits](#claude-limits), coding time, npm downloads, is it down? |
+| Money | Crypto, currency, shares |
+| News | News, Hacker News, on this day, Bluesky |
+| Games and sport | Scores, Formula 1, chess, Steam |
+| Pictures and fun | Note, photo frame, scene, picture of the day, xkcd, dogs and cats |
 
-Switch widgets on or off and change their order in Settings → Widgets. Each one goes into the first free spot it fits.
+Most of them need nothing from you. The public data comes from open services such as Open-Meteo, Wikimedia, the US Geological Survey and ESPN, and is asked for only while the widget is on screen.
+
+![A first sheet of widgets: weather, clocks, music, a Polar day, tasks, a calendar, habits, GitHub, the year in dots, a focus timer, processor, network, disk and more](docs/widgets-1.jpg)
+
+![A second sheet: recent files, an agenda, a note, air quality, currency, Hacker News, the space station on a map, a rocket launch, shares, news, scores and Formula 1](docs/widgets-2.jpg)
+
+### Where the data comes from
+
+Three kinds of widget can read from several apps. Choose one in the widget's options.
+
+| Widget | Can come from |
+|---|---|
+| Music, record player, now playing | Spotify, Apple Music, or whichever of the two plays. Tidal, Deezer, YouTube Music and others through Last.fm or ListenBrainz |
+| Tasks | TickTick, Apple Reminders, Todoist, Linear, Asana, ClickUp, GitHub |
+| Your day, training week, sleep | [Polar](#connecting-polar), Strava, Oura, WHOOP, Apple Health. Garmin, Suunto, COROS and Wahoo through [Intervals.icu](https://intervals.icu) |
+
+Accounts are set up in Settings → Accounts. Each one says where to get what it asks for. A few things to know:
+
+- **Garmin** gives no data to personal apps. Intervals.icu does, for free, once you connect your Garmin account there.
+- **Apple Health** isn't on the Mac. The iPhone app Health Auto Export can save it to iCloud Drive, and the widgets read that file.
+- **Strava** has asked for a paid subscription for its API since June 2026.
+- **Last.fm and ListenBrainz** only tell what's playing, so there are no buttons to skip or pause.
+- For streamed **Apple Music** songs, Apple's app often has no cover to give. Widgets Window then asks Apple's iTunes Search for it, with the song's title and artist.
+- **Shares** need a free key from Twelve Data.
+
+## The studio
+
+Menu bar icon → Widget Studio, or Settings → Studio. Start from a template or from nothing.
+
+![The studio: layers on the left, three gauges on the canvas with one label selected, and its settings on the right](docs/studio.jpg)
+
+- **Layers**: text, shapes, symbols, pictures, charts, gauges, lists, moving particles and more. Move, resize, turn and align them on the canvas, with snapping and undo.
+- **Live values**: write `{battery.level}%` or `{time|HH:mm}` in a text, or use a value for a ring, a colour or a chart. A menu lists everything macOS can tell: time, battery, processor, memory, network, disks, music, calendar, reminders, screen time.
+- **Formulas** such as `if(battery.level < 20, "Plug in", "Fine")`, and rules that change a layer when something is true.
+- **Motion**: spin, float, pulse, swing and others, entrances, and answers to the pointer.
+- **Clicks** can open an app or a page, play the next song, change the volume, say a text, run a Shortcut or run a command.
+- **Settings of its own**, so one design can be on the board twice and look different.
+
+Try it runs the widget for real inside the studio. Share saves it as a `.widget` file that others can open. A widget from a file that could start something on your Mac shows what it would run, and doesn't run any of it until you allow it.
 
 ### Moving covers
 
@@ -42,7 +92,7 @@ The cover fills the widget. When the bass hits, it comes a little towards you, a
 
 To hear the bass, Widgets Window listens to what Spotify plays. macOS asks you once to allow System Audio Recording. Widgets Window listens to Spotify only, and only while the widgets are open and music plays. It measures how strong the bass is, and doesn't save or send any sound. This needs macOS 14.2 or later.
 
-The cover stays still if you don't allow that, if Spotify plays on another device, or with Reduce Motion on. You can also switch it off in Settings → Widgets → Music.
+The cover stays still if you don't allow that, if Spotify plays on another device, or with Reduce Motion on. You can also switch it off in the widget's options.
 
 ### Connecting Polar
 
@@ -52,7 +102,7 @@ Polar gives data only to registered API clients, so you create your own. It's fr
 2. Copy its Client ID and Client Secret into Settings → Accounts → Polar, and click Connect Polar.
 3. Allow access on the Polar page that opens in your browser.
 
-Widgets Window only reads from Polar. Polar shares only the workouts you sync after connecting, so earlier ones don't show up. No Polar watch? Switch the widget off in Settings → Widgets, and the others take up its space.
+Widgets Window only reads from Polar. Polar shares only the workouts you sync after connecting, so earlier ones don't show up. No Polar watch? Choose another app in the widget's options, or remove it.
 
 ### Claude limits
 
@@ -65,7 +115,7 @@ When the numbers are more than five minutes old as you open the window, or when 
 - The window is created when you open it and destroyed when you close it. Each widget is built at its turn in the opening animation, not before.
 - While it's closed, Widgets Window fetches nothing and listens to nothing except app switches and the screen going to sleep, which it needs to count screen time.
 - While it's open, macOS's own compositor moves the sky, the battery and the music bars. Widgets Window itself wakes once a second.
-- The moving cover is animated by macOS itself, one short animation for each bass hit. With music playing, the whole window takes about 1% of one processor core on an M4 Pro. When you pause or close the window, Widgets Window stops listening.
+- The moving cover is animated by macOS itself, one short animation for each bass hit. With music playing, version 1.0's widgets together took about 1% of one processor core on an M4 Pro. When you pause or close the window, Widgets Window stops listening.
 - With Reduce Motion on, the widgets fade in and stay still.
 
 ## Requirements
@@ -95,7 +145,7 @@ This builds `build/Widgets Window.app` and copies it to `/Applications`. The cop
 
 The script signs the app with your Apple Development identity if you have one. That way macOS remembers Widgets Window's permissions across rebuilds.
 
-Widgets Window asks for three permissions, each when its widget first needs it: Automation, to show and control Spotify, System Audio Recording, to hear the bass in what Spotify plays, and Reminders. The shortcut needs none. Tokens for GitHub, TickTick and Polar are kept in your login Keychain.
+Widgets Window asks for a permission only when a widget first needs it: Automation, to show and control Spotify or Apple Music, System Audio Recording, to hear the bass in what Spotify plays, Reminders, Calendars for the agenda, and the local network for Home Assistant. The shortcut needs none. Tokens are kept in your login Keychain.
 
 ## Coming from the bar
 
@@ -129,6 +179,11 @@ swift build && .build/debug/WidgetsWindow --open
 | `--open` | Shows the widgets at launch |
 | `--demo` | Fills every widget with made-up data. It saves no settings and reads none of your accounts |
 | `--snapshot out.png [1728x1117]` | Draws the window to a picture without showing it, then quits. The screenshot above is `--demo --snapshot` |
+| `--show <what>` | With `--snapshot`: `edit`, `add`, `options:<widget>`, `settings:<page>`, `studio:home`, `studio:<template>`, or a group of the gallery such as `group:Music` |
+| `--set <widget>.<option>=<value>` | With `--snapshot`: another choice in a widget's options, such as `tasks.from=linear` |
+| `--check` | Debug builds: tries every widget with every choice at three sizes, the studio, the settings and the readers for each service |
+| `--drive [folder]` | Debug builds: uses the window and the studio with mouse and key events. It takes over the screen, so run it in a virtual machine |
+| `--idle [widget…]` | Debug builds: how much of the processor each widget takes at rest |
 | `--sky <name>`, `--night` | With `--demo`: another sky in the weather widget (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `storm`) |
 | `--sky-snapshot out.png` | Renders every weather sky to one sheet, at the widget's real size |
 | `--fake-battery <percent>` | Shows the battery as if it were at that level, on battery power |
@@ -139,10 +194,13 @@ swift build && .build/debug/WidgetsWindow --open
 ```
 Sources/WidgetsWindow/
   App/          entry point, shortcut, menu bar item, debug flags
-  Board/        the window, its opening animation, the layout and the widgets
+  Board/        the window, its opening animation, editing, the gallery and the first widgets
+  Widgets/      the other widgets, by theme, and Kit: rings, charts and loops they share
+  Studio/       making your own: designs, formulas, motion, the canvas and the inspector
   Data/         one file per data source, and Stores, which runs them while the window is open
-  Config/       settings, Keychain, TickTick and Polar sign-in, putting Apple's Dock back
+  Config/       settings, Keychain, accounts and sign-in, putting Apple's Dock back
   Settings/     settings window
+  Support/      made-up data for --demo, checks
 claude-code/          the Claude Code add-on for the Claude widget
 Sources/DockTile/     prototype: live Dock-icon tiles (clock, CPU)
 Sources/DockOverlay/  prototype: wide widgets floated over spacer slots in Apple's real Dock
@@ -152,10 +210,17 @@ scripts/              build, reset and VM helpers
 
 ### Adding a widget
 
-1. Add a case to `BoardKind` in `Board/BoardLayout.swift`, with its size, title and symbol.
-2. Put its data in `Data/`, and let `Stores` own it and tick it.
-3. Draw it in `Board/`, and add it to the switch in `BoardTile`.
-4. Give it some made-up data in `Support/Demo.swift`, so `--demo` shows it too.
+A widget is one entry in a list:
+
+```swift
+WidgetSpec("moon", "Moon", "moonphase.waxing.gibbous", .weather, "Tonight's moon", size: (2, 2), least: (2, 2), most: (5, 5),
+           options: [.toggle("names", "Show its name")]) { ctx in MoonTile(names: ctx.options.on("names")) }
+```
+
+1. Add it to one of the lists in `Widgets/`, with its sizes in cells and its options. The gallery, the options form and Settings pick it up from there.
+2. If it needs data, write a `Feed`: one `load()` that fetches, and one `fill()` with made-up data for the gallery and `--demo`. Name it under `sources`, so it runs only while the widget is on screen.
+3. Draw it. Sizes are in points times `@Environment(\.unit)`, and `Widgets/Kit.swift` has what most widgets need.
+4. Run `--check`.
 
 ## Dock Lab: experiments with Apple's real Dock, in a VM
 
@@ -229,7 +294,7 @@ Dock Overlay needs the Accessibility permission. It falls behind while the Dock 
 
 ## Contributing
 
-Everyone is welcome to add new widgets: a pomodoro timer, system stats, your own team's dashboard. [Adding a widget](#adding-a-widget) shows the four steps, and the ones in `Sources/WidgetsWindow/Board` are small examples to copy from.
+Everyone is welcome to add new widgets: a pomodoro timer, system stats, your own team's dashboard. [Adding a widget](#adding-a-widget) shows the four steps, and the ones in `Sources/WidgetsWindow/Widgets` are small examples to copy from.
 
 Open a pull request with your widget, or an issue if you have an idea but not the code.
 

@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor
 final class Battery: ObservableObject {
     static let shared = Battery()
+    /// For pictures of the widget, on Macs without one too.
+    static let sample: Battery = { let b = Battery(); b.present = true; b.level = 0.82; b.minutesLeft = 6 * 60 + 12; return b }()
 
     /// False on Macs without a battery (iMac, mini, Studio).
     @Published private(set) var present = false
@@ -69,7 +71,6 @@ final class Battery: ObservableObject {
                let pct = Double(CommandLine.arguments[i + 1]) {
                 level = pct / 100; pluggedIn = false; charging = false; full = false; minutesLeft = Int(pct * 4)
             }
-            if Demo.isOn { present = true; level = 0.82; pluggedIn = false; charging = false; full = false; minutesLeft = 6 * 60 + 12 }
             return
         }
         present = false

@@ -85,16 +85,16 @@ final class Board: NSObject, NSWindowDelegate {
         closing = true
         model?.leave()
         panel.ignoresMouseEvents = true
-        NSAnimationContext.runAnimationGroup({ c in
+        NSAnimationContext.runAnimationGroup { c in
             c.duration = 0.2
             c.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self, weak panel] in
-            MainActor.assumeIsolated {
-                // Reopened meanwhile: the new window isn't ours to close.
-                if let self, self.closing, self.panel === panel { self.tearDown() }
-            }
-        })
+        }
+        // By the clock: the animation doesn't say when it ends if the screen was locked meanwhile.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak panel] in
+            // Reopened meanwhile: the new window isn't ours to close.
+            if let self, self.closing, self.panel === panel { self.tearDown() }
+        }
     }
 
     /// ⌘R: every widget reads its data again.

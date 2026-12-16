@@ -89,6 +89,12 @@ enum Checks {
     }
 
     private static func files() {
+        // Settings as version 1.0 wrote them.
+        let v1 = Config.load(from: Data((#"{"board":["# + BoardEntry.kinds.map { "{\"enabled\":\($0 == "habits" ? "false" : "true"),\"kind\":\"\($0)\"}" }.joined(separator: ",") + #"],"githubUser":"octocat","movingCovers":true,"polarClientID":"p","screenTimeGoalHours":6,"shortcut":{"key":"W","keyCode":13,"modifiers":524288},"tickTickClientID":"t","useFahrenheit":false,"weatherCity":"Lisbon"}"#).utf8))
+        ok("1.0 settings keep their values", v1.githubUser == "octocat" && v1.screenTimeGoalHours == 6 && v1.weatherCity == "Lisbon" && v1.polarClientID == "p" && v1.shortcut.keyCode == 13)
+        ok("1.0 widgets keep their places", v1.pages.count == 1 && v1.pages[0].items.count == 10 && !v1.pages[0].items.contains { $0.kind == "habits" } && v1.pages[0].items.contains { $0.kind == "health" })
+        ok("settings are the same after saving", (try? JSONEncoder().encode(v1)).map(Config.load) == v1)
+        ok("broken pages don't take the rest along", { let c = Config.load(from: Data(#"{"pages":[{"id":3}],"weatherCity":"Oslo"}"#.utf8)); return c.weatherCity == "Oslo" && !c.pages[0].items.isEmpty }())
         for d in Templates.all {
             ok("\(d.name) is the same after saving", d.data.flatMap(Design.read) == d)
         }
