@@ -16,7 +16,7 @@ enum BoardSnapshot {
         // `--show edit`, `add`, `options:weather` or `settings:gallery`: another state to draw.
         let args = CommandLine.arguments
         let show = args.firstIndex(of: "--show").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1].components(separatedBy: ":") : nil } ?? []
-        if let s = show.first, s != "settings" {
+        if let s = show.first, s != "settings", s != "studio" {
             model.follow()
             model.edit(true)
             if s == "add" { model.add(true) }
@@ -24,7 +24,12 @@ enum BoardSnapshot {
         }
         let settings = SettingsSelection()
         if show.first == "settings", show.count > 1 { settings.tab = SettingsTab(rawValue: show[1]) ?? .general }
-        let host: NSView = show.first == "settings" ? NSHostingView(rootView: SettingsView(selection: settings)) : BoardHost(rootView: ZStack {
+        if show.first == "studio", show.count > 1, let n = Int(show[1]), Templates.all.indices.contains(n) {
+            let d = Templates.all[n]
+            StudioWindow.shared.editor.open(d)
+            if show.count > 2, let i = Int(show[2]), d.layers.indices.contains(i) { StudioWindow.shared.editor.selected = [d.layers[i].id] }
+        }
+        let host: NSView = show.first == "studio" ? NSHostingView(rootView: StudioView(editor: StudioWindow.shared.editor)) : show.first == "settings" ? NSHostingView(rootView: SettingsView(selection: settings)) : BoardHost(rootView: ZStack {
             LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.36), Color(red: 0.36, green: 0.28, blue: 0.42), Color(red: 0.56, green: 0.36, blue: 0.34)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
             BoardView(model: model)

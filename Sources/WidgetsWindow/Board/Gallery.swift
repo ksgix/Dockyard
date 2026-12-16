@@ -7,8 +7,11 @@ struct Gallery: View {
     @State private var search = ""
     @State private var group: WidgetGroup?
 
+    @ObservedObject private var designs = Designs.shared
+
+    private var all: [WidgetSpec] { designs.all.map { Catalog.spec($0) } + Catalog.all }
     private var found: [WidgetSpec] {
-        Catalog.all.filter { s in
+        all.filter { s in
             (group == nil || s.group == group)
                 && (search.isEmpty || [s.title, s.about, s.group.rawValue, s.keywords].contains { $0.localizedCaseInsensitiveContains(search) })
         }
@@ -22,7 +25,7 @@ struct Gallery: View {
                 Picker("Group", selection: $group) {
                     Text("All widgets").tag(WidgetGroup?.none)
                     Divider()
-                    ForEach(WidgetGroup.allCases.filter { g in Catalog.all.contains { $0.group == g } }) { Text($0.rawValue).tag(WidgetGroup?.some($0)) }
+                    ForEach(WidgetGroup.allCases.filter { g in all.contains { $0.group == g } }) { Text($0.rawValue).tag(WidgetGroup?.some($0)) }
                 }
                 .labelsHidden().fixedSize()
             }

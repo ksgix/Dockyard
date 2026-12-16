@@ -3,7 +3,7 @@ import AppKit
 import ServiceManagement
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, layout, gallery, accounts
+    case general, layout, gallery, studio, accounts
     var id: String { rawValue }
 
     var title: String {
@@ -11,6 +11,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "General"
         case .layout: "Layout"
         case .gallery: "Gallery"
+        case .studio: "Studio"
         case .accounts: "Accounts"
         }
     }
@@ -19,6 +20,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .layout: "rectangle.3.group"
         case .gallery: "square.grid.2x2"
+        case .studio: "paintbrush.pointed"
         case .accounts: "person.crop.circle"
         }
     }
@@ -69,6 +71,7 @@ struct SettingsView: View {
                 case .general: GeneralSettings()
                 case .layout: LayoutSettings()
                 case .gallery: GallerySettings()
+                case .studio: StudioHome { StudioWindow.shared.open($0) }
                 case .accounts: AccountsSettings(selection: selection)
                 }
             }

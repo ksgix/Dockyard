@@ -4,7 +4,7 @@ import SwiftUI
 
 enum WidgetGroup: String, CaseIterable, Identifiable {
     case time = "Time", weather = "Weather & sky", music = "Music", health = "Health & sport", tasks = "Tasks & calendar"
-    case mac = "Your Mac", code = "Code & work", money = "Money", news = "News & web", games = "Games & sport scores", fun = "Photos & notes"
+    case mac = "Your Mac", code = "Code & work", money = "Money", news = "News & web", games = "Games & sport scores", fun = "Photos & notes", studio = "Made in the studio"
     var id: String { rawValue }
 }
 
@@ -112,7 +112,19 @@ enum Catalog {
     static let all: [WidgetSpec] = classic
     private static let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
-    static func spec(_ kind: String) -> WidgetSpec? { byID[kind] }
+    static func spec(_ kind: String) -> WidgetSpec? {
+        guard kind.hasPrefix("studio:") else { return byID[kind] }
+        return Designs.shared.get(String(kind.dropFirst(7))).map(spec)
+    }
+
+    /// A design from the studio as a widget like any other.
+    static func spec(_ d: Design) -> WidgetSpec {
+        let options = d.settings.map { s in
+            WidgetOption(id: "my." + s.name, title: s.title, form: s.form == "toggle" ? .toggle : s.form == "day" ? .day : .text(prompt: s.usual), usual: s.usual)
+        }
+        return WidgetSpec(d.kind, d.name, d.symbol, .studio, "Made in the studio", size: (d.w, d.h), least: (max(1, d.w / 2), max(1, d.h / 2)), options: options,
+                          sources: { c in StudioData.sources(d.names, c.stores) + (d.commands.isEmpty ? [] : [CommandRunner.of(d)]) }) { StudioTile(id: d.id, context: $0) }
+    }
 
     /// The widgets from version 1.0.
     static let classic: [WidgetSpec] = [

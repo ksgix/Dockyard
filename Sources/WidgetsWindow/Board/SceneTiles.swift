@@ -287,7 +287,7 @@ struct BatteryTile: View {
 
 /// Two waves sliding past each other. Core Animation moves them, so Widgets Window itself does
 /// nothing per frame.
-private struct Liquid: NSViewRepresentable {
+struct Liquid: NSViewRepresentable {
     let level: Double
     let color: NSColor
     func makeNSView(context: Context) -> LiquidView { LiquidView() }
@@ -298,7 +298,7 @@ private struct Liquid: NSViewRepresentable {
     }
 }
 
-private final class LiquidView: NSView {
+final class LiquidView: NSView {
     private let tank = CALayer(), back = CAShapeLayer(), front = CAShapeLayer()
     private var angle: CGFloat = 0
     private var level = 0.0, color = NSColor.green, still = false

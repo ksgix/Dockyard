@@ -63,6 +63,13 @@ struct Glass: ViewModifier {
 }
 
 extension Color {
+    /// As #RRGGBB.
+    var hex: String {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return "#FFFFFF" }
+        func byte(_ v: CGFloat) -> Int { Int((min(1, max(0, v)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+    }
+
     /// Towards black by this much.
     func mix(_ amount: Double) -> Color {
         guard let c = NSColor(self).usingColorSpace(.sRGB) else { return self }

@@ -57,6 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = CommandLine.arguments
+        #if DEBUG
+        if args.contains("--check") { Checks.run() }
+        #endif
         // Debug aid: `WidgetsWindow --demo --snapshot out.png [WIDTHxHEIGHT]` draws the window to a
         // picture without putting it on screen, and quits.
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
@@ -140,10 +143,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(item("Show Widgets (\(ConfigStore.shared.config.shortcut.label))", #selector(showBoard), ""))
         menu.addItem(item("Edit Widgets", #selector(editBoard), ""))
+        menu.addItem(item("Widget Studio…", #selector(openStudio), ""))
         menu.addItem(item("Settings…", #selector(openSettings), ","))
         menu.addItem(.separator())
         menu.addItem(item("Quit Widgets Window", #selector(quit), "q"))
     }
+
+    @objc private func openStudio() { StudioWindow.shared.open() }
+
+    /// A shared widget, opened in the Finder.
+    func application(_ application: NSApplication, open urls: [URL]) { StudioWindow.shared.read(urls) }
 
     private func item(_ title: String, _ action: Selector, _ key: String) -> NSMenuItem {
         let i = NSMenuItem(title: title, action: action, keyEquivalent: key)

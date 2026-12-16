@@ -32,6 +32,8 @@ final class Stores {
     let screenTime = ScreenTime()
     let claude = ClaudeUsage()
     let feeds: Feeds
+    let mac: MacStats
+    let agenda: Agenda
 
     private(set) lazy var musicSource = Hook(open: { [nowPlaying] in nowPlaying.start() }, second: { [nowPlaying] in nowPlaying.tick() },
                                              reload: { [nowPlaying] in nowPlaying.poll() }, close: { [nowPlaying] in nowPlaying.stop() })
@@ -59,7 +61,11 @@ final class Stores {
     private var timer: Timer?
     private var filled = false
 
-    init(sample: Bool) { feeds = Feeds(sample: sample) }
+    init(sample: Bool) {
+        feeds = Feeds(sample: sample)
+        mac = sample ? MacStats(sample: true) : .shared
+        agenda = Agenda(sample: sample)
+    }
 
     /// Wakes what these widgets need, and lets go of what they don't.
     func activate(_ items: [BoardItem]) {
