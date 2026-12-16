@@ -34,7 +34,7 @@ enum StudioData {
     static func sources(_ names: Set<String>, _ stores: Stores) -> [Source] {
         let roots = Set(names.map { $0.components(separatedBy: ".")[0] })
         var s: [Source] = []
-        if !roots.isDisjoint(with: ["cpu", "gpu", "memory", "disk", "network", "busy"]) { s.append(stores.mac) }
+        for p in MacStats.Part.allCases where roots.contains(p.rawValue) { s.append(stores.mac.part(p)) }
         if roots.contains("battery") { s.append(stores.batterySource) }
         if roots.contains("music") { s.append(stores.musicSource) }
         if roots.contains("event") { s.append(stores.agenda) }

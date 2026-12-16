@@ -15,7 +15,7 @@ struct Fed<F: Feed, Content: View>: View {
             content(feed)
         } else if let p = feed.problem {
             TileNote(text: p.text, button: p.button ?? (p.account.map { "Connect \($0.title)" })) {
-                if let l = p.link { Apps.open(url: l) } else { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
+                if let a = p.app { Apps.open(a) } else if let l = p.link { Apps.open(url: l) } else { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
@@ -199,12 +199,14 @@ final class PulseRingView: NSView {
 
 @MainActor
 enum Pictures {
-    private static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 120; return c }()
+    private static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 120; c.totalCostLimit = 48_000_000; return c }()
+    /// Your own servers at home, which seldom have a certificate.
+    static var home: Set<String> = []
     static func have(_ url: String) -> NSImage? { cache.object(forKey: url as NSString) }
     static func get(_ url: String) async -> NSImage? {
         if let i = have(url) { return i }
-        guard url.hasPrefix("https://"), let i = await Web.image(url) else { return nil }
-        cache.setObject(i, forKey: url as NSString)
+        guard url.hasPrefix("https://") || home.contains(where: { url.hasPrefix($0) }), let i = await Web.image(url) else { return nil }
+        cache.setObject(i, forKey: url as NSString, cost: Int(i.size.width * i.size.height) * 4)
         return i
     }
 }

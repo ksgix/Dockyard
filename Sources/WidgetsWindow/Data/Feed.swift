@@ -29,6 +29,8 @@ struct Problem: Error, Equatable {
     var account: Service?
     /// Or a page to open.
     var link: String?, button: String?
+    /// Or an app to start.
+    var app: String?
 
     static func connect(_ s: Service, _ text: String) -> Problem { Problem(text: text, account: s) }
     static func refused(_ s: Service) -> Problem { Problem(text: "\(s.title) didn't accept the sign-in. Check it in Settings.", account: s) }
@@ -73,15 +75,20 @@ class Feed: ObservableObject, Source {
                 try await self?.load()
                 self?.worked()
             } catch let p as Problem {
+                if Task.isCancelled { return }
                 self?.problem = p
             } catch {
+                if Task.isCancelled { return }
                 self?.failed()
             }
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             work = nil
             if again { again = false; reload() }
         }
     }
+
+    /// No widget shows it any more.
+    func stop() { work?.cancel(); work = nil; again = false }
 
     /// The options or the account changed.
     func forget() { loaded = false; problem = nil; last = .distantPast }
@@ -114,6 +121,12 @@ final class Feeds {
         all[name] = f
         return f
     }
+
+    /// Lets go of every feed but these, and stops what they were fetching.
+    func keep(_ wanted: Set<ObjectIdentifier>) {
+        for (name, f) in all where !wanted.contains(ObjectIdentifier(f)) { f.stop(); all[name] = nil }
+    }
+    var count: Int { all.count }
 
     /// An account changed: whatever was fetched with the old one isn't true any more.
     func forgetAll() { all.values.forEach { $0.forget() } }
@@ -166,9 +179,27 @@ enum Web {
         return JSON(d.isEmpty ? nil : try JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed))
     }
 
-    static func image(_ address: String) async -> NSImage? {
-        guard let d = try? await data(address), let i = NSImage(data: d), i.isValid else { return nil }
+    /// Unpacked here, and no larger than a widget can show.
+    static func image(_ address: String, most: Int = 1600) async -> NSImage? {
+        guard let d = try? await data(address) else { return nil }
+        return await Task.detached(priority: .utility) { small(d, most) }.value
+    }
+
+    static func small(_ d: Data, _ most: Int) -> NSImage? {
+        let choices: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: most]
+        if let s = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary), let cg = CGImageSourceCreateThumbnailAtIndex(s, 0, choices as CFDictionary) {
+            return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        }
+        // Drawings, such as SVG.
+        guard let i = NSImage(data: d), i.isValid else { return nil }
         return i
+    }
+
+    /// "gitlab.example.com/" as "https://gitlab.example.com". At home there's seldom a certificate.
+    static func site(_ s: String, plain: Bool = false) -> String {
+        var s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        while s.hasSuffix("/") { s.removeLast() }
+        return s.contains("://") ? s : (plain ? "http://" : "https://") + s
     }
 
     /// Says which account a refusal is about.

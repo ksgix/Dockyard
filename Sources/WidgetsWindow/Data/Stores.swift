@@ -1,6 +1,7 @@
 // Every widget's data. It stays in memory while the window is closed, so the last known
 // state shows at once when you open it; fetching and listening happen only while it's open.
 import AppKit
+import Combine
 import SwiftUI
 
 /// Lets the older stores be switched on and off like feeds.
@@ -19,21 +20,29 @@ final class Hook: Source {
 @MainActor
 final class Stores {
     static let shared = Stores(sample: Demo.isOn)
-    /// Made-up data for the gallery. It never fetches or listens.
-    static let sample: Stores = { let s = Stores(sample: true); Demo.fill(s); return s }()
+    /// Made-up data for the gallery. It never fetches or listens, and goes away with the views that show it.
+    static var sample: Stores {
+        if let s = shownSample { return s }
+        let s = Stores(sample: true)
+        Demo.fill(s)
+        shownSample = s
+        return s
+    }
+    private static weak var shownSample: Stores?
 
-    let nowPlaying = NowPlaying()
-    let weather = Weather()
-    let github = GitHub()
-    let habits = Habits()
-    let tasks = TickTickTasks()
-    let polar = Polar()
-    let reminders = RemindersStore()
-    let screenTime = ScreenTime()
-    let claude = ClaudeUsage()
+    // Each is made when a widget first asks for it.
+    private(set) lazy var nowPlaying = NowPlaying()
+    private(set) lazy var weather = Weather()
+    private(set) lazy var github = GitHub()
+    private(set) lazy var habits = Habits()
+    private(set) lazy var tasks = TickTickTasks()
+    private(set) lazy var polar = Polar()
+    private(set) lazy var reminders = RemindersStore()
+    private(set) lazy var screenTime = ScreenTime()
+    private(set) lazy var claude = ClaudeUsage()
     let feeds: Feeds
-    let mac: MacStats
-    let agenda: Agenda
+    private(set) lazy var mac = feeds.sample ? MacStats(sample: true) : .shared
+    private(set) lazy var agenda = Agenda(sample: feeds.sample)
 
     private var players: [Player: NowPlaying] = [:]
     private var ears: [Player: Hook] = [:]
@@ -80,8 +89,39 @@ final class Stores {
 
     init(sample: Bool) {
         feeds = Feeds(sample: sample)
-        mac = sample ? MacStats(sample: true) : .shared
-        agenda = Agenda(sample: sample)
+    }
+
+    // MARK: Only what's on your pages
+
+    private var watch: AnyCancellable?
+    /// Which feeds each widget used last.
+    private var used: [String: [ObjectIdentifier]] = [:]
+
+    /// Screen time counts only while one of your pages shows it.
+    func follow() {
+        guard !Demo.isOn else { return }
+        watch = ConfigStore.shared.$config.map(\.pages).removeDuplicates().combineLatest(Designs.shared.$all).sink { [weak self] pages, _ in
+            // The new values aren't in their stores yet.
+            DispatchQueue.main.async { self?.settle(pages) }
+        }
+    }
+
+    private func settle(_ pages: [BoardPage]) {
+        let items = pages.flatMap(\.items)
+        if items.contains(where: Self.countsTime) { screenTime.start() } else if screenTime.running { screenTime.stop() }
+        forget(except: Set(items.map(\.id)))
+    }
+
+    static func countsTime(_ i: BoardItem) -> Bool {
+        if i.kind == "screentime" { return true }
+        guard i.kind.hasPrefix("studio:"), let d = Designs.shared.get(String(i.kind.dropFirst(7))) else { return false }
+        return d.names.contains { $0.hasPrefix("screen.") }
+    }
+
+    /// Lets go of what removed widgets fetched, and of what came from choices that changed.
+    private func forget(except items: Set<String>) {
+        used = used.filter { items.contains($0.key) }
+        feeds.keep(Set(used.values.joined()))
     }
 
     /// Wakes what these widgets need, and lets go of what they don't.
@@ -91,8 +131,9 @@ final class Stores {
         var needed: [Source] = []
         for item in items {
             guard let spec = item.spec else { continue }
-            for s in spec.sources(WidgetContext(id: item.id, options: Options(item.options, spec.options), at: item.at, stores: self))
-            where !needed.contains(where: { $0 === s }) { needed.append(s) }
+            let own = spec.sources(WidgetContext(id: item.id, options: Options(item.options, spec.options), at: item.at, stores: self))
+            used[item.id] = own.map { ObjectIdentifier($0) }
+            for s in own where !needed.contains(where: { $0 === s }) { needed.append(s) }
         }
         // The battery isn't made up, not even for a demo.
         if Demo.isOn { needed = needed.filter { $0 === batterySource } }
@@ -100,6 +141,7 @@ final class Stores {
         awake = needed
         for s in before where !needed.contains(where: { $0 === s }) { s.closed() }
         for s in needed where !before.contains(where: { $0 === s }) { s.opened(); s.second() }
+        if !Demo.isOn { forget(except: Set(ConfigStore.shared.config.pages.flatMap(\.items).map(\.id) + items.map(\.id))) }
         guard timer == nil, !Demo.isOn else { return }
         let t = Timer(timeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated { Stores.shared.awake.forEach { $0.second() } }
@@ -122,7 +164,7 @@ final class Stores {
     func refresh() {
         guard active else { return }
         awake.forEach { $0.reload() }
-        screenTime.tick()
+        if screenTime.running { screenTime.tick() }
     }
 }
 

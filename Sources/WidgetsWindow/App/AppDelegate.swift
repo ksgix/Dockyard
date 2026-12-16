@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         quitCleanlyOnSignals()
         SystemDock.restore()
-        Stores.shared.screenTime.start()
+        Stores.shared.follow()
         Board.shared.start()
         HotKey.shared.action = { Board.shared.toggle() }
         HotKey.shared.register(ConfigStore.shared.config.shortcut)
@@ -97,8 +97,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         guard !Demo.isOn else { return }
         ConfigStore.shared.saveNow()
-        Stores.shared.screenTime.tick()
-        Stores.shared.screenTime.save()
+        if Stores.shared.screenTime.running {
+            Stores.shared.screenTime.tick()
+            Stores.shared.screenTime.save()
+        }
     }
 
     /// `kill`, Activity Monitor's Quit and logging out send signals that would end the app

@@ -26,24 +26,30 @@ final class ScreenTime: ObservableObject {
     private var front = NSWorkspace.shared.frontmostApplication
     private var timer: Timer?
 
-    /// The only thing that runs while the window is closed.
+    private var watching: [NSObjectProtocol] = []
+    var running: Bool { timer != nil }
+
+    /// The only thing that runs while the window is closed, and only if a widget on one of your
+    /// pages shows it.
     func start() {
         guard timer == nil, !Demo.isOn else { return }
+        day = Self.dayKey()
         seconds = Self.load(day)
         lastTick = Date()
+        front = NSWorkspace.shared.frontmostApplication
         let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+        watching.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
                 Stores.shared.screenTime.tick()
                 Stores.shared.screenTime.front = app
             }
-        }
+        })
         // Count up to the moment it sleeps, and not the sleep itself.
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
-            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+            watching.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { Stores.shared.screenTime.tick(); Stores.shared.screenTime.save() }
-            }
+            })
         }
         let t = Timer(timeInterval: 30, repeats: true) { _ in
             MainActor.assumeIsolated { Stores.shared.screenTime.tick() }
@@ -52,6 +58,18 @@ final class ScreenTime: ObservableObject {
         RunLoop.main.add(t, forMode: .common)
         timer = t
         fillGap()
+    }
+
+    /// The last widget with screen time was removed. What's missed meanwhile comes from macOS's
+    /// power log, should it come back today.
+    func stop() {
+        guard running else { return }
+        tick()
+        save()
+        timer?.invalidate()
+        timer = nil
+        watching.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        watching = []
     }
 
     /// Adds the time the screen was on today before Widgets Window was there to count it.
@@ -70,6 +88,7 @@ final class ScreenTime: ObservableObject {
     }
 
     func tick() {
+        guard running else { return }
         let now = Date()
         let elapsed = now.timeIntervalSince(lastTick)
         guard elapsed >= 1 else { return }

@@ -1,11 +1,11 @@
-// What the Mac itself is doing: processor, memory, network, disk and temperature. Read from the
-// kernel, so it costs next to nothing, and only while a widget shows it.
+// What the Mac itself is doing: processor, graphics, memory, network, disk and programs. Read from
+// the kernel, each part by itself and only while a widget on the open page shows it.
 import AppKit
 import CoreAudio
 import IOKit
 
 @MainActor
-final class MacStats: ObservableObject, Source {
+final class MacStats: ObservableObject {
     static let shared = MacStats()
 
     struct Drive: Identifiable, Equatable { var id: String, name: String, total: Double, free: Double }
@@ -25,13 +25,37 @@ final class MacStats: ObservableObject, Source {
     @Published private(set) var busy: [Busy] = []
     /// The last two minutes, oldest first.
     private(set) var past: [String: [Double]] = [:]
-    var watchesPrograms = 0
 
     let memoryTotal = Double(ProcessInfo.processInfo.physicalMemory)
     private var lastTicks: [(busy: UInt64, all: UInt64)] = []
     private var lastBytes: (down: UInt64, up: UInt64, at: Date)?
     private var lastTimes: [Int32: (time: UInt64, at: Date)] = [:]
-    private var count = 0
+
+    enum Part: String, CaseIterable { case cpu, gpu, memory, network, disk, busy }
+    private var watches: [Part: Watch] = [:]
+    /// What a widget keeps awake to see this part.
+    func part(_ p: Part) -> Source {
+        if let w = watches[p] { return w }
+        let w = Watch(self, p)
+        watches[p] = w
+        return w
+    }
+
+    /// Reads one part, as often as it needs.
+    @MainActor
+    private final class Watch: Source {
+        private unowned let mac: MacStats
+        private let part: Part
+        private var count = 0
+        init(_ m: MacStats, _ p: Part) { mac = m; part = p }
+        func opened() { count = 0; mac.begin(part) }
+        func second() {
+            let pace = switch part { case .cpu, .memory, .network: 1; case .gpu: 2; case .busy: 3; case .disk: 60 }
+            if count % pace == 0 { mac.read(part) }
+            count += 1
+        }
+        func reload() { if part == .disk { mac.read(part) } }
+    }
 
     let sample: Bool
     init(sample: Bool = false) {
@@ -39,25 +63,26 @@ final class MacStats: ObservableObject, Source {
         if sample { fill() }
     }
 
-    func opened() {
-        guard !sample else { return }
-        lastBytes = nil
-        lastTicks = []
-        readDrives()
+    private func begin(_ p: Part) {
+        switch p {
+        case .cpu: lastTicks = []
+        case .network: lastBytes = nil
+        case .busy: lastTimes = [:]
+        default: break
+        }
     }
-    func closed() { count = 0 }
-    func reload() { if !sample { readDrives() } }
 
-    func second() {
+    private func read(_ p: Part) {
         guard !sample else { return }
-        readProcessor()
-        readMemory()
-        readNetwork()
-        if count % 2 == 0 { gpu = Self.graphics() }
-        if count % 60 == 59 { readDrives() }
-        if watchesPrograms > 0, count % 3 == 0 { readPrograms() }
-        for (k, v) in ["cpu": cpu, "memory": memory, "gpu": gpu ?? 0, "down": down, "up": up] { past[k, default: []] = Array((past[k, default: []] + [v]).suffix(120)) }
-        count += 1
+        func keep(_ k: String, _ v: Double) { past[k, default: []].append(v); if past[k]!.count > 120 { past[k]!.removeFirst() } }
+        switch p {
+        case .cpu: readProcessor(); keep("cpu", cpu)
+        case .gpu: gpu = Self.graphics(); keep("gpu", gpu ?? 0); keep("gpu", gpu ?? 0)
+        case .memory: readMemory(); keep("memory", memory)
+        case .network: readNetwork(); keep("down", down); keep("up", up)
+        case .disk: readDrives()
+        case .busy: readPrograms()
+        }
     }
 
     private func readProcessor() {

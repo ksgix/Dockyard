@@ -6,15 +6,15 @@ import UniformTypeIdentifiers
 extension Catalog {
     static let macWidgets: [WidgetSpec] = [
         WidgetSpec("cpu", "Processor", "cpu", .mac, "How hard every core works, live", size: (3, 2), least: (2, 2), most: (6, 4), keywords: "activity monitor cpu gpu",
-                   sources: { [$0.stores.mac] }) { ProcessorTile(mac: $0.stores.mac) },
+                   sources: { [$0.stores.mac.part(.cpu), $0.stores.mac.part(.gpu)] }) { ProcessorTile(mac: $0.stores.mac) },
         WidgetSpec("memory", "Memory", "memorychip", .mac, "A tank that fills up as programs take memory", size: (2, 2), most: (5, 5), keywords: "ram activity monitor",
-                   sources: { [$0.stores.mac] }) { MemoryTile(mac: $0.stores.mac) },
+                   sources: { [$0.stores.mac.part(.memory)] }) { MemoryTile(mac: $0.stores.mac) },
         WidgetSpec("network", "Network", "arrow.up.arrow.down", .mac, "What comes in and goes out, live", size: (3, 2), least: (2, 2), most: (8, 4), keywords: "internet speed wifi",
-                   sources: { [$0.stores.mac] }) { NetworkTile(mac: $0.stores.mac) },
+                   sources: { [$0.stores.mac.part(.network)] }) { NetworkTile(mac: $0.stores.mac) },
         WidgetSpec("disk", "Disk", "internaldrive", .mac, "Free space on your drives", size: (2, 2), most: (5, 5), keywords: "storage ssd",
-                   sources: { [$0.stores.mac] }) { DiskTile(mac: $0.stores.mac) },
+                   sources: { [$0.stores.mac.part(.disk)] }) { DiskTile(mac: $0.stores.mac) },
         WidgetSpec("busy", "Busiest apps", "flame", .mac, "The apps that use the most processor or memory", size: (3, 3), least: (3, 2), most: (5, 8), scales: false, keywords: "activity monitor programs",
-                   options: [.choice("by", "Sort by", [("cpu", "Processor"), ("memory", "Memory")])], sources: { [$0.stores.mac, ProgramWatch.of($0.stores.mac)] }) { BusyTile(mac: $0.stores.mac, byMemory: $0.options["by"] == "memory") },
+                   options: [.choice("by", "Sort by", [("cpu", "Processor"), ("memory", "Memory")])], sources: { [$0.stores.mac.part(.busy)] }) { BusyTile(mac: $0.stores.mac, byMemory: $0.options["by"] == "memory") },
         WidgetSpec("devices", "Device batteries", "airpodspro", .mac, "AirPods, mouse, keyboard and other Bluetooth things", size: (3, 2), least: (2, 2), most: (6, 4), keywords: "bluetooth airpods headphones",
                    sources: { [$0.feeds.get(DevicesFeed.self)] }) { DevicesTile(feed: $0.feeds.get(DevicesFeed.self)) },
         WidgetSpec("uptime", "Uptime", "power", .mac, "How long the Mac has been on", size: (2, 1), least: (2, 1), most: (4, 2)) { _ in UptimeTile() },
@@ -194,22 +194,6 @@ private struct DiskTile: View {
 }
 
 // MARK: - Programs
-
-/// Asks `MacStats` to look at every program, which it skips otherwise.
-@MainActor
-final class ProgramWatch: Source {
-    private static var all: [ObjectIdentifier: ProgramWatch] = [:]
-    static func of(_ m: MacStats) -> ProgramWatch {
-        if let w = all[ObjectIdentifier(m)] { return w }
-        let w = ProgramWatch(m)
-        all[ObjectIdentifier(m)] = w
-        return w
-    }
-    private let mac: MacStats
-    private init(_ m: MacStats) { mac = m }
-    func opened() { mac.watchesPrograms += 1 }
-    func closed() { mac.watchesPrograms = max(0, mac.watchesPrograms - 1) }
-}
 
 private struct BusyTile: View {
     @ObservedObject var mac: MacStats
