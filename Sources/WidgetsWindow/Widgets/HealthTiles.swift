@@ -11,6 +11,9 @@ extension Catalog {
                    keywords: "polar garmin oura whoop apple health night", options: [healthApp(HealthApp.sleepers)], services: healthAccount, sources: healthSource) { c in
             if let app = HealthApp(c.options), app != .polar { FeedSleep(feed: c.feeds.get(HealthFeed.self, app.rawValue)) } else { PolarSleep(polar: c.stores.polar) }
         },
+        .fed("weight", "Weight", "scalemass.fill", .health, "Your weight, and the last three months", size: (3, 2), least: (2, 2), most: (6, 4), keywords: "withings garmin scale body kilograms pounds",
+             options: [.choice("from", "From", [("withings", "Withings"), ("intervals", "Intervals.icu")]), .choice("unit", "In", [("kg", "Kilograms"), ("lb", "Pounds")]), .text("goal", "Goal", "70")],
+             services: { [$0["from"] == "intervals" ? .intervals : .withings] }, WeightFeed.self, key: { $0["from"] }) { f, c in WeightTile(feed: f, pounds: c.options["unit"] == "lb", goal: Double(c.options["goal"].replacingOccurrences(of: ",", with: "."))) },
     ]
 }
 
@@ -201,5 +204,32 @@ private struct Hypnogram: View {
             .mask(alignment: .leading) { GeometryReader { g in Rectangle().frame(width: g.size.width * t) } }
         }
         .accessibilityLabel("Sleep stages")
+    }
+}
+
+private struct WeightTile: View {
+    let feed: WeightFeed, pounds: Bool, goal: Double?
+    @Environment(\.unit) private var u
+    @Environment(\.look) private var look
+    var body: some View {
+        Fed(feed: feed) { f in
+            let all = f.days.map { $0.kg * (pounds ? 2.20462 : 1) }, name = pounds ? "lb" : "kg", one = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+            if let last = all.last, let first = all.first {
+                VStack(alignment: .leading, spacing: 6 * u) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6 * u) {
+                        Text(last.formatted(one)).font(.numeral(42 * u)).contentTransition(.numericText(value: last))
+                        Text(name).font(.system(size: 15 * u)).foregroundStyle(.quiet)
+                        Spacer(minLength: 4 * u)
+                        if all.count > 1 { Text((last - first).formatted(one.sign(strategy: .always()))).font(.system(size: 14 * u, weight: .semibold)).monospacedDigit().help("In three months") }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(height: 38 * u)
+                    let low = min(all.min() ?? 0, goal ?? .infinity), high = max(all.max() ?? 1, goal ?? -.infinity), room = max(0.2, (high - low) * 0.12)
+                    Spark(values: all, color: look.accent ?? Palette.teal, low: low - room, high: high + room, dot: true).padding(.trailing, 5 * u)
+                        .overlay { if let goal { GeometryReader { g in Path { p in let y = g.size.height * (1 - (goal - low + room) / (high - low + 2 * room)); p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y)) }.stroke(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1.5 * u, dash: [3 * u, 4 * u])) }.help("Your goal") } }
+                    if let goal { Text(abs(last - goal) < 0.05 ? "At your goal" : "\(abs(last - goal).formatted(one)) \(name) to your goal").font(.system(size: 12.5 * u)).foregroundStyle(.quiet).lineLimit(1) }
+                }
+            } else { Nothing(text: "Nothing weighed in three months.") }
+        }
+        .card(18)
     }
 }

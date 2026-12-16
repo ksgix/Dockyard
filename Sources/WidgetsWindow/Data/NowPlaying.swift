@@ -311,12 +311,12 @@ final class NowPlaying: ObservableObject {
     enum Result { case success(String), failure(String) }
 
     /// Runs off the main thread, so a permission prompt can't freeze the window.
-    nonisolated static func osascript(_ source: String) async -> Result {
+    nonisolated static func osascript(_ source: String, _ args: [String] = []) async -> Result {
         await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .utility).async {
                 let proc = Process()
                 proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                proc.arguments = ["-e", source]
+                proc.arguments = ["-e", source] + args
                 let out = Pipe(), err = Pipe()
                 proc.standardOutput = out
                 proc.standardError = err

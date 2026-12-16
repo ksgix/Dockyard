@@ -202,6 +202,13 @@ enum Web {
         return s.contains("://") ? s : (plain ? "http://" : "https://") + s
     }
 
+    /// What a web form sends.
+    static func form(_ fields: [String: String]) -> Data? {
+        var c = URLComponents()
+        c.queryItems = fields.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+    }
+
     /// Says which account a refusal is about.
     static func signedIn<T>(_ s: Service, _ ask: () async throws -> T) async throws -> T {
         do { return try await ask() } catch let e as Status where e.code == 401 || e.code == 403 { throw Problem.refused(s) }

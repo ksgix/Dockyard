@@ -21,7 +21,7 @@ struct TasksTile<Store: TaskStore>: View {
             }
             if let p = problem {
                 TileNote(text: p.text, button: p.button ?? p.account.map { "Connect \($0.title)" }) {
-                    if let l = p.link { Apps.open(url: l) } else { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
+                    if let a = p.app { Apps.open(a) } else if let l = p.link { Apps.open(url: l) } else { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
                 }
                 Spacer()
             } else if from == .ticktick, !Demo.isOn, !sample, !TickTickAuth.shared.hasToken {

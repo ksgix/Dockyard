@@ -552,6 +552,7 @@ final class BlueskyFeed: Feed {
     @Published private(set) var last: (text: String, likes: Int, reposts: Int, replies: Int)?
     override var every: Double { 300 }
     override func load() async throws {
+        if key.hasPrefix("mastodon|") { return try await mastodon(String(key.dropFirst(9))) }
         var who = key.trimmingCharacters(in: CharacterSet(charactersIn: "@ "))
         guard !who.isEmpty else { throw Problem(text: "Put a Bluesky handle in this widget's options.") }
         if !who.contains("."), !who.hasPrefix("did:") { who += ".bsky.social" }
@@ -563,9 +564,33 @@ final class BlueskyFeed: Feed {
             image = r["avatar"].string
             followers = r["followersCount"].int ?? 0
             posts = r["postsCount"].int ?? 0
+            page = "https://bsky.app/profile/" + handle
         } catch let e as Web.Status where e.code == 400 { throw Problem(text: "Bluesky has no one called \(who).") }
         let f = try? await Web.json(api + "feed.getAuthorFeed", ["actor": who, "limit": "5", "filter": "posts_no_replies"])
         last = f?["feed"].list.first { !$0["reason"].exists }.map { p in (p["post"]["record"]["text"].string ?? "", p["post"]["likeCount"].int ?? 0, p["post"]["repostCount"].int ?? 0, p["post"]["replyCount"].int ?? 0) }
     }
-    override func fill() { name = "Night Owl Books"; handle = "nightowl.example"; followers = 18420; posts = 964; last = ("We stay open until the last reader leaves. Tonight: soup and short stories.", 312, 48, 21) }
+    private func mastodon(_ address: String) async throws {
+        // @name@server, or https://server/@name
+        var p = address.replacingOccurrences(of: "https://", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "@/ ")).components(separatedBy: "@")
+        if p.count == 2, address.contains("/@") { p = [p[1], p[0].trimmingCharacters(in: CharacterSet(charactersIn: "/"))] }
+        guard p.count == 2, p[1].range(of: #"^[\w.-]+\.\w+$"#, options: .regularExpression) != nil else { throw Problem(text: "Write the address like @name@mastodon.social in this widget's options.") }
+        let api = "https://\(p[1])/api/v1/accounts/"
+        do { read(try await Web.json(api + "lookup", ["acct": p[0]]), server: p[1]) } catch let e as Web.Status where e.code == 404 { throw Problem(text: "\(p[1]) has no one called \(p[0]).") }
+        guard let id = number, id.allSatisfy(\.isNumber) else { return }
+        // Some servers show posts only to members.
+        if let s = (try? await Web.json(api + id + "/statuses", ["limit": "1", "exclude_replies": "true", "exclude_reblogs": "true"]))?[0], s.exists {
+            last = (FeedReader.plain((s["content"].string ?? "").replacingOccurrences(of: "</p><p>", with: " ")), s["favourites_count"].int ?? 0, s["reblogs_count"].int ?? 0, s["replies_count"].int ?? 0)
+        }
+    }
+    private(set) var page = "", number: String?
+    func read(_ r: JSON, server: String) {
+        number = r["id"].string
+        handle = (r["username"].string ?? "") + "@" + server
+        name = r["display_name"].string.flatMap(\.nothing) ?? handle
+        image = r["avatar_static"].string ?? r["avatar"].string
+        followers = r["followers_count"].int ?? 0
+        posts = r["statuses_count"].int ?? 0
+        page = r["url"].string ?? ""
+    }
+    override func fill() { name = "Night Owl Books"; handle = key.hasPrefix("mastodon|") ? "nightowl@example.social" : "nightowl.example"; followers = 18420; posts = 964; last = ("We stay open until the last reader leaves. Tonight: soup and short stories.", 312, 48, 21) }
 }

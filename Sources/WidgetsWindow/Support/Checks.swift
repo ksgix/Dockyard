@@ -14,6 +14,7 @@ enum Checks {
         studio()
         files()
         readers()
+        ReaderChecks.run(ok)
         widgets()
         print("checked \(count), wrong \(wrong)")
         exit(wrong == 0 ? 0 : 1)

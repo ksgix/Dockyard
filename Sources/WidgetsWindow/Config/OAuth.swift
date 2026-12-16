@@ -1,4 +1,4 @@
-// Signing in to Strava, Oura and WHOOP with your own app there. The browser comes back to this
+// Signing in to Strava, Oura, WHOOP and Withings with your own app there. The browser comes back to this
 // Mac with a code, which is swapped for tokens. They're kept in the Keychain and renewed here.
 import AppKit
 
@@ -10,6 +10,8 @@ final class OAuth: ObservableObject {
     struct Site {
         var authorize: String, token: String, scope: String
         var extra: [String: String] = [:]
+        /// What the token page wants besides the usual.
+        var ask: [String: String] = [:]
     }
     private struct Tokens: Codable { var access: String, refresh: String?, expires: Date }
 
@@ -70,10 +72,12 @@ final class OAuth: ObservableObject {
 
     private nonisolated static func ask(_ site: Site, _ form: [String: String], old: String?) async throws -> Tokens {
         var c = URLComponents()
-        c.queryItems = form.map { URLQueryItem(name: $0.key, value: $0.value) }
+        c.queryItems = form.merging(site.ask) { a, _ in a }.map { URLQueryItem(name: $0.key, value: $0.value) }
         let body = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
         let d = try await Web.data(site.token, headers: ["Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"], method: "POST", body: body)
-        let j = JSON(try JSONSerialization.jsonObject(with: d))
+        var j = JSON(try JSONSerialization.jsonObject(with: d))
+        // Withings wraps its answer.
+        if j["body"].exists { j = j["body"] }
         guard let access = j["access_token"].string else { throw URLError(.cannotParseResponse) }
         return Tokens(access: access, refresh: j["refresh_token"].string ?? old, expires: Date().addingTimeInterval(j["expires_in"].number ?? 3600))
     }

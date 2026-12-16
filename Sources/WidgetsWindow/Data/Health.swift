@@ -4,7 +4,7 @@ import Foundation
 import SwiftUI
 
 enum HealthApp: String, CaseIterable {
-    case polar, strava, intervals, oura, whoop, healthfile
+    case polar, strava, intervals, oura, whoop, withings, healthfile
     @MainActor init?(_ o: Options) { self.init(rawValue: o["from"]) }
 
     var name: String {
@@ -14,6 +14,7 @@ enum HealthApp: String, CaseIterable {
         case .intervals: "Training"
         case .oura: "Oura"
         case .whoop: "WHOOP"
+        case .withings: "Withings"
         case .healthfile: "Health"
         }
     }
@@ -25,10 +26,11 @@ enum HealthApp: String, CaseIterable {
         case .intervals: "https://intervals.icu"
         case .oura: "https://cloud.ouraring.com"
         case .whoop: "https://app.whoop.com"
+        case .withings: "https://healthmate.withings.com"
         case .healthfile: nil
         }
     }
-    static let sleepers: [HealthApp] = [.polar, .intervals, .oura, .whoop, .healthfile]
+    static let sleepers: [HealthApp] = [.polar, .intervals, .oura, .whoop, .withings, .healthfile]
 }
 
 /// A day and the two weeks before it.
@@ -54,6 +56,7 @@ final class HealthFeed: Feed {
         case .intervals: try await intervals()
         case .oura: try await oura()
         case .whoop: try await whoop()
+        case .withings: try await withings()
         case .healthfile: try await file()
         }
         if r.day != day { day = r.day }
@@ -123,6 +126,14 @@ final class HealthFeed: Feed {
         let base = "https://api.prod.whoop.com/developer/v2/", q = ["start": ISO8601DateFormatter().string(from: Self.back(13)), "limit": "25"]
         let sleep = try await signed(.whoop, base + "activity/sleep", q), trained = try await signed(.whoop, base + "activity/workout", q), rest = try await signed(.whoop, base + "recovery", ["limit": "1"])
         return Health.whoop(sleep: sleep, trained: trained, rest: rest)
+    }
+
+    private func withings() async throws -> HealthRecord {
+        let days = ["startdateymd": Dates.day(Self.back(13)), "enddateymd": Dates.day(Date().addingTimeInterval(86400))]
+        let sleep = try await Withings.ask("v2/sleep", days.merging(["action": "getsummary", "data_fields": "total_sleep_time,sleep_score,hr_average"]) { $1 })
+        let moved = try? await Withings.ask("v2/measure", ["action": "getactivity", "startdateymd": Dates.day(Date()), "enddateymd": Dates.day(Date()), "data_fields": "steps"])
+        let trained = try? await Withings.ask("v2/measure", days.merging(["action": "getworkouts", "data_fields": "calories,distance,hr_average,hr_max"]) { $1 })
+        return Health.withings(sleep: sleep, moved: moved, trained: trained)
     }
 
     private func file() async throws -> HealthRecord {
@@ -282,6 +293,33 @@ enum Health {
         return r
     }
 
+    static func withings(sleep: JSON, moved: JSON?, trained: JSON?) -> HealthRecord {
+        let nights = sleep["series"].list.compactMap { n -> Night? in
+            guard let a = n["startdate"].number, let b = n["enddate"].number, b > a else { return nil }
+            let start = Date(timeIntervalSince1970: a), end = Date(timeIntervalSince1970: b)
+            return Night(day: Calendar.current.startOfDay(for: end), start: start, end: end, asleep: n["data"]["total_sleep_time"].int ?? Int(b - a), score: n["data"]["sleep_score"].int, stages: [], beats: [])
+        }.sorted { $0.day < $1.day }
+        let names = [1: "Walk", 2: "Run", 3: "Hike", 6: "Ride", 7: "Swim", 12: "Tennis", 16: "Strength training", 17: "Workout", 18: "Elliptical", 19: "Pilates", 20: "Basketball", 21: "Soccer", 28: "Yoga", 29: "Dance", 30: "Boxing", 34: "Ski", 35: "Snowboard", 187: "Rowing", 195: "Climbing", 306: "Walk", 307: "Run", 308: "Ride"]
+        let workouts = trained?["series"].list.compactMap { w -> Workout? in
+            guard let a = w["startdate"].number, let b = w["enddate"].number, b > a else { return nil }
+            let s = Sport.of(names[w["category"].int ?? 0] ?? "Workout"), x = w["data"]
+            return Workout(id: w["id"].string ?? "\(Int(a))", sport: s.name, symbol: s.symbol, start: Date(timeIntervalSince1970: a), end: Date(timeIntervalSince1970: b), distance: x["distance"].number.flatMap { $0 >= 10 ? $0 : nil }, calories: whole(x["calories"]),
+                           average: whole(x["hr_average"]), maximum: whole(x["hr_max"]), zones: [], beats: [])
+        } ?? []
+        var r = record(workouts: workouts, night: nights.last.flatMap { $0.day >= today.addingTimeInterval(-6 * 86400) ? $0 : nil })
+        r.nights = nights
+        r.day.steps = moved?["activities"].list.last { $0["date"].string == Dates.day(Date()) }?["steps"].int
+        return r
+    }
+
+    /// Kilograms by day, the oldest first.
+    static func weight(_ j: JSON) -> [(date: Date, kg: Double)] {
+        j["measuregrps"].list.compactMap { g in
+            guard let t = g["date"].number, let m = g["measures"].list.first(where: { $0["type"].int == 1 }), let v = m["value"].number else { return nil }
+            return (Date(timeIntervalSince1970: t), v * pow(10, Double(m["unit"].int ?? 0)))
+        }.sorted { $0.date < $1.date }
+    }
+
     static func whoop(sleep: JSON, trained: JSON, rest: JSON) -> HealthRecord {
         let nights = sleep["records"].list.filter { $0["nap"].bool != true }.compactMap { n -> Night? in
             guard let start = n["start"].date, let end = n["end"].date, end > start else { return nil }
@@ -405,4 +443,37 @@ enum Health {
 extension String {
     /// Nil instead of an empty string.
     var nothing: String? { isEmpty ? nil : self }
+}
+
+/// Withings answers every question with 200, and says inside whether it worked.
+@MainActor
+enum Withings {
+    static func ask(_ path: String, _ what: [String: String]) async throws -> JSON {
+        let token = try await OAuth.shared.token(.withings)
+        let d = try await Web.signedIn(.withings) { try await Web.data("https://wbsapi.withings.net/" + path, headers: ["Authorization": "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded"], method: "POST", body: Web.form(what)) }
+        let j = JSON(try JSONSerialization.jsonObject(with: d))
+        switch j["status"].int {
+        case 0: return j["body"]
+        case 100, 101, 102, 200, 401: throw Problem.refused(.withings)
+        default: throw URLError(.badServerResponse)
+        }
+    }
+}
+
+final class WeightFeed: Feed {
+    /// Kilograms.
+    @Published private(set) var days: [(date: Date, kg: Double)] = []
+    override var every: Double { 1800 }
+    override func forget() { super.forget(); days = [] }
+    override func load() async throws {
+        let from = Calendar.current.date(byAdding: .day, value: -90, to: Date()) ?? Date()
+        if key == "intervals" {
+            let h = ["Authorization": "Basic " + Data("API_KEY:\(try Accounts.shared.need(.intervals))".utf8).base64EncodedString()]
+            let j = try await Web.signedIn(.intervals) { try await Web.json("https://intervals.icu/api/v1/athlete/0/wellness", ["oldest": Dates.day(from), "newest": Dates.day(Date())], headers: h) }
+            days = j.list.compactMap { w in w["id"].date.flatMap { d in w["weight"].number.flatMap { $0 > 0 ? (d, $0) : nil } } }
+        } else {
+            days = Health.weight(try await Withings.ask("measure", ["action": "getmeas", "meastypes": "1", "category": "1", "startdate": String(Int(from.timeIntervalSince1970))]))
+        }
+    }
+    override func fill() { days = wave(40, 72.4, 0.45, 2.4, rise: -1.8).enumerated().map { (Date().addingTimeInterval(-86400 * 2 * Double(39 - $0)), $1) } }
 }

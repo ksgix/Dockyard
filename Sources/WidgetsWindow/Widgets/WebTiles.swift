@@ -49,7 +49,7 @@ extension Catalog {
                    sources: { [$0.feeds.get(ComicFeed.self)] }) { ComicTile(feed: $0.feeds.get(ComicFeed.self)) },
         WidgetSpec("pets", "Dogs and cats", "pawprint.fill", .fun, "Another one every minute. Click for the next", size: (3, 3), least: (2, 2), most: (8, 8), shape: .cover, keywords: "dog cat animals cute",
                    options: [.choice("who", "Show", [("both", "Both"), ("dog", "Dogs"), ("cat", "Cats")])], sources: { [$0.feeds.get(PetFeed.self, $0.options["who"])] }) { PetTile(feed: $0.feeds.get(PetFeed.self, $0.options["who"])) },
-        WidgetSpec("bluesky", "Bluesky", "cloud.fill", .news, "Someone's followers and newest post", size: (3, 2), least: (3, 2), most: (6, 4), keywords: "social twitter followers",
+        WidgetSpec("bluesky", "Bluesky", "cloud.fill", .social, "Someone's followers and newest post", size: (3, 2), least: (3, 2), most: (6, 4), keywords: "social twitter followers",
                    options: [.text("who", "Handle", "name.bsky.social")], sources: { [$0.feeds.get(BlueskyFeed.self, $0.options["who"])] }) { BlueskyTile(feed: $0.feeds.get(BlueskyFeed.self, $0.options["who"])) },
         // Games and sport
         WidgetSpec("scores", "Scores", "sportscourt.fill", .games, "Live matches in the league you follow", size: (4, 3), least: (3, 2), most: (6, 8), scales: false, keywords: "football soccer premier league champions nba nfl nhl espn basketball",
@@ -368,7 +368,7 @@ extension Double {
 }
 
 /// A name, its curve and its price.
-private struct PriceRow: View {
+struct PriceRow: View {
     let name: String, about: String, price: String, change: Double, past: [Double]
     var image: String?
     @Environment(\.unit) private var u
@@ -477,7 +477,7 @@ private struct RateTile: View {
 
 // MARK: - News
 
-private struct StoryRow: View {
+struct StoryRow: View {
     let story: Story
     let side: String
     var number: Int?
@@ -681,7 +681,7 @@ private struct Strip: View {
     }
 }
 
-private struct BlueskyTile: View {
+struct BlueskyTile: View {
     let feed: BlueskyFeed
     @Environment(\.unit) private var u
     var body: some View {
@@ -710,7 +710,7 @@ private struct BlueskyTile: View {
                     .font(.system(size: 12 * u, weight: .medium))
                 }
             }
-            .contentShape(Rectangle()).onTapGesture { if !f.sample { Apps.open(url: "https://bsky.app/profile/" + f.handle) } }
+            .contentShape(Rectangle()).onTapGesture { if !f.sample { Apps.open(url: f.page) } }
         }
         .card(18)
     }

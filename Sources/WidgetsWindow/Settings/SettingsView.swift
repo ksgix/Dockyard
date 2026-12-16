@@ -417,6 +417,8 @@ private struct ServiceSection: View {
     @ObservedObject private var accounts = Accounts.shared
     @ObservedObject private var oauth = OAuth.shared
     @State private var typed: [String: String] = [:]
+    @State private var pairing = false
+    @State private var said: String?
 
     var body: some View {
         Section {
@@ -438,11 +440,19 @@ private struct ServiceSection: View {
                     if service.oauth != nil {
                         Button(oauth.connecting == service ? "Waiting for browser…" : "Connect \(service.title)") { save(); oauth.connect(service) }.disabled(oauth.connecting != nil)
                     }
+                    if service == .hue {
+                        Button(pairing ? "Pairing…" : "Pair") {
+                            save()
+                            pairing = true
+                            Task { said = await HueFeed.pair(); pairing = false }
+                        }
+                        .disabled(pairing || accounts.value(.hue, "url").isEmpty && typed["url"] == nil)
+                    }
                     if let l = service.link { Button(l.title) { Links.open(l.url) }.buttonStyle(.link) }
                     Spacer()
                     if accounts.isReady(service) { Button("Remove") { typed = [:]; accounts.remove(service) } }
                 }
-                if let e = oauth.errors[service] { Text(e).font(.caption).foregroundStyle(.red) }
+                if let e = oauth.errors[service] ?? said { Text(e).font(.caption).foregroundStyle(.red) }
                 Text(service.help).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             } label: {
                 HStack {

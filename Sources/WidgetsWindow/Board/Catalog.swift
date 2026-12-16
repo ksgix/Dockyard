@@ -4,7 +4,7 @@ import SwiftUI
 
 enum WidgetGroup: String, CaseIterable, Identifiable {
     case time = "Time", weather = "Weather & sky", music = "Music", health = "Health & sport", tasks = "Tasks & calendar"
-    case mac = "Your Mac", code = "Code & work", money = "Money", news = "News & web", games = "Games & sport scores", fun = "Photos & notes", studio = "Made in the studio"
+    case mac = "Your Mac", code = "Code & work", money = "Money", news = "News & web", social = "Social & video", media = "Books, films & shows", travel = "Travel", games = "Games & sport scores", fun = "Photos & notes", studio = "Made in the studio"
     var id: String { rawValue }
 }
 
@@ -109,7 +109,7 @@ struct WidgetSpec: Identifiable {
 
 @MainActor
 enum Catalog {
-    static let all: [WidgetSpec] = classic + timeWidgets + macWidgets + webWidgets + musicWidgets + healthWidgets + accountWidgets
+    static let all: [WidgetSpec] = classic + timeWidgets + macWidgets + webWidgets + musicWidgets + healthWidgets + accountWidgets + deskWidgets + mediaWidgets + socialWidgets + tradeWidgets + workWidgets + travelWidgets
     private static let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
     static func spec(_ kind: String) -> WidgetSpec? {
