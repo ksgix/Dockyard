@@ -7,8 +7,11 @@ import Security
 enum Keychain {
     private static let service = "Dockyard"
 
-    enum Account: String {
-        case github, ticktick, tickTickSecret, polar, polarSecret
+    struct Account {
+        let rawValue: String
+        init(_ name: String) { rawValue = name }
+        static let github = Account("github"), ticktick = Account("ticktick"), tickTickSecret = Account("tickTickSecret")
+        static let polar = Account("polar"), polarSecret = Account("polarSecret")
     }
 
     static func get(_ account: Account) -> String? {

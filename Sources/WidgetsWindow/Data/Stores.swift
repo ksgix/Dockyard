@@ -3,9 +3,24 @@
 import AppKit
 import SwiftUI
 
+/// Lets the older stores be switched on and off like feeds.
+@MainActor
+final class Hook: Source {
+    private let onOpen: () -> Void, onSecond: () -> Void, onReload: () -> Void, onClose: () -> Void
+    init(open: @escaping () -> Void = {}, second: @escaping () -> Void = {}, reload: @escaping () -> Void = {}, close: @escaping () -> Void = {}) {
+        onOpen = open; onSecond = second; onReload = reload; onClose = close
+    }
+    func opened() { onOpen() }
+    func second() { onSecond() }
+    func reload() { onReload() }
+    func closed() { onClose() }
+}
+
 @MainActor
 final class Stores {
-    static let shared = Stores()
+    static let shared = Stores(sample: Demo.isOn)
+    /// Made-up data for the gallery. It never fetches or listens.
+    static let sample: Stores = { let s = Stores(sample: true); Demo.fill(s); return s }()
 
     let nowPlaying = NowPlaying()
     let weather = Weather()
@@ -16,23 +31,57 @@ final class Stores {
     let reminders = RemindersStore()
     let screenTime = ScreenTime()
     let claude = ClaudeUsage()
-    private(set) var active = false
-    private var timer: Timer?
+    let feeds: Feeds
 
-    func activate() {
-        guard !active else { return }
+    private(set) lazy var musicSource = Hook(open: { [nowPlaying] in nowPlaying.start() }, second: { [nowPlaying] in nowPlaying.tick() },
+                                             reload: { [nowPlaying] in nowPlaying.poll() }, close: { [nowPlaying] in nowPlaying.stop() })
+    private var cities: [String: Weather] = [:]
+    /// The weather in a widget's own city, or in the one from Settings.
+    func weather(in city: String) -> Weather {
+        guard let own = City(city) else { return weather }
+        if let w = cities[city] { return w }
+        let w = Weather(own: own)
+        if feeds.sample { Demo.fill(w); w.city = own.name }
+        cities[city] = w
+        return w
+    }
+
+    private(set) lazy var githubSource = Hook(second: { [github] in github.tick() }, reload: { [github] in github.refresh() })
+    private(set) lazy var habitsSource = Hook(open: { [habits] in habits.tick(maxAge: 30) }, second: { [habits] in habits.tick() }, reload: { [habits] in habits.refresh() })
+    private(set) lazy var tasksSource = Hook(open: { [tasks] in tasks.tick(maxAge: 30) }, second: { [tasks] in tasks.tick() }, reload: { [tasks] in tasks.refresh() })
+    private(set) lazy var polarSource = Hook(open: { [polar] in polar.tick(maxAge: 2 * 60) }, second: { [polar] in polar.tick() }, reload: { [polar] in polar.refresh() })
+    private(set) lazy var remindersSource = Hook(open: { [reminders] in reminders.refresh() }, second: { [reminders] in reminders.tick() }, reload: { [reminders] in reminders.refresh() })
+    private(set) lazy var claudeSource = Hook(second: { [claude] in claude.tick() }, reload: { [claude] in claude.refresh() })
+    private(set) lazy var batterySource = Hook(open: { Battery.shared.start() }, second: { Battery.shared.tick() }, reload: { Battery.shared.read() }, close: { Battery.shared.stop() })
+
+    private(set) var active = false
+    private var awake: [Source] = []
+    private var timer: Timer?
+    private var filled = false
+
+    init(sample: Bool) { feeds = Feeds(sample: sample) }
+
+    /// Wakes what these widgets need, and lets go of what they don't.
+    func activate(_ items: [BoardItem]) {
         active = true
-        if uses(.battery) { Battery.shared.start() }
-        guard !Demo.isOn else { Demo.fill(); return }
-        if uses(.music) { nowPlaying.start() }
-        if uses(.reminders) { reminders.refresh() }
-        if uses(.habits) { habits.tick(maxAge: 30) }
-        if uses(.tasks) { tasks.tick(maxAge: 30) }
-        if uses(.polar) { polar.tick(maxAge: 2 * 60) }
-        tick()
-        let t = Timer(timeInterval: 1, repeats: true) { _ in
-            MainActor.assumeIsolated { Stores.shared.tick() }
+        if Demo.isOn, !filled { filled = true; Demo.fill(self) }
+        var needed: [Source] = []
+        for item in items {
+            guard let spec = item.spec else { continue }
+            for s in spec.sources(WidgetContext(id: item.id, options: Options(item.options, spec.options), at: item.at, stores: self))
+            where !needed.contains(where: { $0 === s }) { needed.append(s) }
         }
+        // The battery isn't made up, not even for a demo.
+        if Demo.isOn { needed = needed.filter { $0 === batterySource } }
+        let before = awake
+        awake = needed
+        for s in before where !needed.contains(where: { $0 === s }) { s.closed() }
+        for s in needed where !before.contains(where: { $0 === s }) { s.opened(); s.second() }
+        guard timer == nil, !Demo.isOn else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { Stores.shared.awake.forEach { $0.second() } }
+        }
+        t.tolerance = 0.1
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -41,47 +90,16 @@ final class Stores {
         active = false
         timer?.invalidate()
         timer = nil
-        nowPlaying.stop()
-        Battery.shared.stop()
+        let before = awake
+        awake = []
+        before.forEach { $0.closed() }
     }
 
     /// Reads everything again now, whatever its age.
     func refresh() {
         guard active else { return }
-        for kind in ConfigStore.shared.enabled {
-            switch kind {
-            case .music: nowPlaying.poll()
-            case .weather: weather.refresh()
-            case .github: github.refresh()
-            case .habits: habits.refresh()
-            case .tasks: tasks.refresh()
-            case .polar: polar.refresh()
-            case .reminders: reminders.refresh()
-            case .battery: Battery.shared.read()
-            case .claude: claude.refresh()
-            case .screentime: screenTime.tick()
-            case .clock: break
-            }
-        }
-    }
-
-    private func uses(_ kind: BoardKind) -> Bool { ConfigStore.shared.enabled.contains(kind) }
-
-    private func tick() {
-        for kind in ConfigStore.shared.enabled {
-            switch kind {
-            case .music: nowPlaying.tick()
-            case .weather: weather.tick()
-            case .github: github.tick()
-            case .habits: habits.tick()
-            case .tasks: tasks.tick()
-            case .polar: polar.tick()
-            case .reminders: reminders.tick()
-            case .battery: Battery.shared.tick()
-            case .claude: claude.tick()
-            case .screentime, .clock: break
-            }
-        }
+        awake.forEach { $0.reload() }
+        screenTime.tick()
     }
 }
 

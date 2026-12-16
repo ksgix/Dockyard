@@ -53,7 +53,13 @@ enum Sky: String {
 }
 
 @MainActor
-final class Weather: ObservableObject {
+final class Weather: ObservableObject, Source {
+    /// A widget's own city. Nil follows Settings.
+    let own: City?
+    init(own: City? = nil) { self.own = own }
+    func second() { tick() }
+    func reload() { refresh() }
+
     struct Day: Identifiable {
         let id: String
         let date: Date
@@ -98,13 +104,15 @@ final class Weather: ObservableObject {
         guard !Demo.isOn else { return }
         lastFetch = Date()
         let c = ConfigStore.shared.config
-        let wanted = c.weatherCity.isEmpty
+        let wanted = own != nil ? own!.label : c.weatherCity.isEmpty
             ? TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? ""
             : c.weatherCity
         let fahrenheit = c.useFahrenheit
         Task {
             do {
-                if let lat = c.weatherLat, let lon = c.weatherLon, !c.weatherCity.isEmpty {
+                if let own {
+                    place = (wanted, own.lat, own.lon)
+                } else if let lat = c.weatherLat, let lon = c.weatherLon, !c.weatherCity.isEmpty {
                     place = (wanted, lat, lon)
                 } else if place?.name != wanted {
                     place = try await Self.geocode(wanted)

@@ -5,16 +5,12 @@ import SwiftUI
 
 extension Demo {
     @MainActor
-    static func fill() {
-        let cards = Stores.shared
-        var rng = SeededRandom(seed: 7)
+    static func fill(_ w: Weather) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let dayFormat = DateFormatter()
         dayFormat.dateFormat = "yyyy-MM-dd"
-
         // Weather: a warm, partly cloudy afternoon.
-        let w = cards.weather
         w.city = "Lisbon"
         w.temp = 22
         w.feelsLike = 21
@@ -32,6 +28,17 @@ extension Demo {
                                high: [24, 26, 27, 23, 19, 22][i], low: [15, 16, 17, 15, 13, 14][i])
         }
         w.error = nil
+    }
+
+    @MainActor
+    static func fill(_ cards: Stores) {
+        var rng = SeededRandom(seed: 7)
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let dayFormat = DateFormatter()
+        dayFormat.dateFormat = "yyyy-MM-dd"
+
+        fill(cards.weather)
 
         // Now Playing: an invented track with generated artwork.
         let np = cards.nowPlaying

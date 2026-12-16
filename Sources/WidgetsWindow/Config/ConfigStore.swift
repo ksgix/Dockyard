@@ -1,15 +1,20 @@
 import Combine
 import Foundation
 
-struct BoardEntry: Codable, Equatable, Identifiable {
-    var kind: BoardKind
+/// How versions up to 1.0 kept the board. Still written, so going back to one finds its widgets.
+struct BoardEntry: Codable, Equatable {
+    var kind: String
     var enabled: Bool
-    var id: String { kind.rawValue }
+    static let kinds = BoardGrid.listed.map(\.kind)
 }
 
 struct Config: Codable, Equatable {
-    /// The widgets in packing order.
-    var board = BoardKind.allCases.map { BoardEntry(kind: $0, enabled: true) }
+    var board = BoardEntry.kinds.map { BoardEntry(kind: $0, enabled: true) }
+    var pages = [BoardPage(id: "first", items: BoardGrid.fromList(BoardEntry.kinds))]
+    /// The page that was open last.
+    var page = 0
+    /// What's filled in for the accounts, except secrets: those are in the Keychain.
+    var accounts: [String: String] = [:]
     var shortcut = Shortcut.standard
 
     var weatherCity = ""
@@ -23,6 +28,14 @@ struct Config: Codable, Equatable {
     var polarClientID = ""
     /// Covers in the Music widget move while music plays.
     var movingCovers = true
+    /// How dark it gets behind the widgets, 0...1.
+    var dim = 0.22
+    /// How large the widgets may get, compared to filling the screen.
+    var zoom = 1.0
+    /// Widgets lean under the pointer.
+    var tilt = true
+    /// How they appear: focus, rise, pop or fade.
+    var opening = "focus"
     /// Daily screen time goal in hours.
     var screenTimeGoalHours = 4.0
 
@@ -36,21 +49,31 @@ struct Config: Codable, Equatable {
             let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return defaults }
 
-        for (k, v) in saved where k != "board" { base[k] = v }
-        if let board = saved["board"] as? [[String: Any]] {
-            base["board"] = board.filter { BoardKind(rawValue: $0["kind"] as? String ?? "") != nil }
+        for (k, v) in saved where k != "board" && k != "pages" { base[k] = v }
+        // Read by themselves: one that can't be read mustn't take every other setting with it.
+        func part<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
+            guard let v = saved[key], let d = try? JSONSerialization.data(withJSONObject: v, options: .fragmentsAllowed) else { return nil }
+            return try? JSONDecoder().decode(T.self, from: d)
         }
         guard
             let merged = try? JSONSerialization.data(withJSONObject: base),
             var cfg = try? JSONDecoder().decode(Config.self, from: merged)
         else { return defaults }
 
-        // Widgets added in a later version start switched on, in their usual place: after
-        // the widget that comes before them in the standard order.
-        for (i, kind) in BoardKind.allCases.enumerated() where !cfg.board.contains(where: { $0.kind == kind }) {
-            let before = i > 0 ? cfg.board.firstIndex { $0.kind == BoardKind.allCases[i - 1] } : nil
-            cfg.board.insert(BoardEntry(kind: kind, enabled: true), at: before.map { $0 + 1 } ?? 0)
+        if let list = part([BoardEntry].self, "board") { cfg.board = list }
+        if let pages = part([BoardPage].self, "pages"), !pages.isEmpty {
+            cfg.pages = pages
+        } else {
+            // From 1.0 or the bar: the widgets that were on, where they were. One that the old list
+            // doesn't know was new in a later 1.0 and goes after the one before it in the usual order.
+            var list = cfg.board.filter { BoardEntry.kinds.contains($0.kind) }
+            for (i, kind) in BoardEntry.kinds.enumerated() where !list.contains(where: { $0.kind == kind }) {
+                let before = i > 0 ? list.firstIndex { $0.kind == BoardEntry.kinds[i - 1] } : nil
+                list.insert(BoardEntry(kind: kind, enabled: true), at: before.map { $0 + 1 } ?? 0)
+            }
+            cfg.pages = [BoardPage(id: "first", items: BoardGrid.fromList(list.filter(\.enabled).map(\.kind)))]
         }
+        cfg.page = min(max(0, cfg.page), cfg.pages.count - 1)
         return cfg
     }
 }
@@ -94,9 +117,20 @@ final class ConfigStore: ObservableObject {
         guard !Demo.isOn else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        var config = config
+        let used = Set(config.pages.flatMap(\.items).map { $0.kind == "health" ? "polar" : $0.kind })
+        config.board = BoardEntry.kinds.map { BoardEntry(kind: $0, enabled: used.contains($0)) }
         guard let data = try? encoder.encode(config) else { return }
         try? data.write(to: fileURL, options: .atomic)
     }
 
-    var enabled: [BoardKind] { config.board.filter(\.enabled).map(\.kind) }
+    /// The items on the page that's open, or would be.
+    var items: [BoardItem] { config.pages.indices.contains(config.page) ? config.pages[config.page].items : [] }
+
+    func change(_ id: String, _ option: String, to value: String) {
+        for p in config.pages.indices {
+            guard let i = config.pages[p].items.firstIndex(where: { $0.id == id }) else { continue }
+            config.pages[p].items[i].options[option] = value
+        }
+    }
 }

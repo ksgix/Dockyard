@@ -24,7 +24,8 @@ extension EnvironmentValues {
 }
 
 struct PointerLight: ViewModifier {
-    let kind: BoardKind
+    let shape: TileShape
+    var off = false
     /// Where the pointer is: -1...1 from the centre, both ways. Stays put after it leaves,
     /// so the light fades where it was.
     @State private var spot = CGPoint.zero
@@ -34,7 +35,7 @@ struct PointerLight: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var calm
 
     func body(content: Content) -> some View {
-        let lean = over && !calm ? 1.0 : 0
+        let lean = over && !off && !calm && ConfigStore.shared.config.tilt ? 1.0 : 0
         GeometryReader { g in
             content
                 .environment(\.hover, Hover(over: over, spot: spot, calm: calm))
@@ -62,23 +63,23 @@ struct PointerLight: ViewModifier {
         }
         // The cover's light falls behind the widgets next to it.
         .onPreferenceChange(RaisedKey.self) { on in MainActor.assumeIsolated { raised = on } }
-        .zIndex(raised ? 2 : over ? 1 : kind == .music ? -1 : 0)
+        .zIndex(raised ? 2 : over ? 1 : shape == .cover ? -1 : 0)
     }
 
     /// Ready-made glows that slide under the pointer: moving one is far cheaper than
     /// drawing a new gradient for every frame.
     private func light(_ size: CGSize) -> some View {
         ZStack {
-            if kind == .reminders {
+            if shape == .page {
                 // Paper can't get any whiter, so the rest of the page dims instead.
-                glow([.clear, .black.opacity(0.13), .black.opacity(0.13)], reach: max(size.width, size.height) * 2, size).clipShape(shape)
+                glow([.clear, .black.opacity(0.13), .black.opacity(0.13)], reach: max(size.width, size.height) * 2, size).clipShape(outline)
             } else {
-                glow([.white.opacity(0.16), .white.opacity(0.05), .clear], reach: 270 * u, size).clipShape(shape)
+                glow([.white.opacity(0.16), .white.opacity(0.05), .clear], reach: 270 * u, size).clipShape(outline)
                 // The edge nearest the pointer catches the most.
-                glow([.white.opacity(0.75), .clear], reach: 230 * u, size).mask(shape.stroke(lineWidth: 3 * u)).clipShape(shape)
+                glow([.white.opacity(0.75), .clear], reach: 230 * u, size).mask(outline.stroke(lineWidth: 3 * u)).clipShape(outline)
             }
         }
-        .opacity(over ? 1 : 0)
+        .opacity(over && !off ? 1 : 0)
     }
 
     private func glow(_ colors: [Color], reach: CGFloat, _ size: CGSize) -> some View {
@@ -90,13 +91,13 @@ struct PointerLight: ViewModifier {
     }
 
     /// The widget's own outline.
-    private var shape: AnyShape {
-        switch kind {
-        case .clock: AnyShape(Circle())
-        case .weather: AnyShape(RoundedRectangle(cornerRadius: 34 * u, style: .continuous))
-        case .music: AnyShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))
-        case .reminders: AnyShape(RoundedRectangle(cornerRadius: 10 * u, style: .continuous))
-        default: AnyShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+    private var outline: AnyShape {
+        switch shape {
+        case .circle: AnyShape(Circle())
+        case .sky: AnyShape(RoundedRectangle(cornerRadius: 34 * u, style: .continuous))
+        case .cover: AnyShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))
+        case .page: AnyShape(RoundedRectangle(cornerRadius: 10 * u, style: .continuous))
+        case .card: AnyShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
         }
     }
 }

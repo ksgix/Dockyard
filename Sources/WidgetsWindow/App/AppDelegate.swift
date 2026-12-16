@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             edit.addItem(withTitle: title, action: Selector((action)), keyEquivalent: key)
         }
         edit.addItem(withTitle: "Refresh", action: #selector(Board.refresh), keyEquivalent: "r").target = Board.shared
+        edit.addItem(withTitle: "Edit Widgets", action: #selector(Board.edit), keyEquivalent: "e").target = Board.shared
         let main = NSMenu()
         for menu in [NSMenu(title: "Widgets Window"), edit] {
             let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
@@ -138,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(item("Show Widgets (\(ConfigStore.shared.config.shortcut.label))", #selector(showBoard), ""))
+        menu.addItem(item("Edit Widgets", #selector(editBoard), ""))
         menu.addItem(item("Settings…", #selector(openSettings), ","))
         menu.addItem(.separator())
         menu.addItem(item("Quit Widgets Window", #selector(quit), "q"))
@@ -151,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// On the next turn: the menu is still closing, and would take the keyboard back.
     @objc private func showBoard() { DispatchQueue.main.async { Board.shared.open() } }
+    @objc private func editBoard() { DispatchQueue.main.async { Board.shared.openEditing() } }
     @objc private func openSettings() { SettingsWindowController.shared.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

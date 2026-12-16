@@ -5,6 +5,7 @@ import SwiftUI
 
 struct TasksTile: View {
     @ObservedObject var tasks: TickTickTasks
+    @Environment(\.sample) private var sample
     @Environment(\.unit) private var u
 
     var body: some View {
@@ -16,7 +17,7 @@ struct TasksTile: View {
                     Text("\(tasks.items.count) left").font(.system(size: 13 * u)).monospacedDigit().foregroundStyle(.quiet)
                 }
             }
-            if !Demo.isOn, !TickTickAuth.shared.hasToken {
+            if !Demo.isOn, !sample, !TickTickAuth.shared.hasToken {
                 TileNote(text: "Connect TickTick to see your tasks here.", button: "Connect TickTick", action: openAccounts)
                 Spacer()
             } else if !tasks.loaded {

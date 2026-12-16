@@ -24,42 +24,37 @@ extension ShapeStyle where Self == Color {
 }
 
 struct BoardTile: View {
-    let kind: BoardKind
-    private var stores: Stores { .shared }
+    let item: BoardItem
+    var stores = Stores.shared
+    /// Doesn't answer the pointer: while editing, and in the gallery.
+    var still = false
+    @Environment(\.unit) private var u
 
     var body: some View {
-        Group {
-            switch kind {
-            case .weather: WeatherTile(w: stores.weather)
-            case .clock: ClockTile()
-            case .music: MusicTile(np: stores.nowPlaying)
-            case .tasks: TasksTile(tasks: stores.tasks)
-            case .polar: PolarTile(polar: stores.polar)
-            case .reminders: RemindersTile(r: stores.reminders)
-            case .habits: HabitsTile(h: stores.habits)
-            case .github: GitHubTile(gh: stores.github)
-            case .screentime: ScreenTimeTile(st: stores.screenTime)
-            case .battery: BatteryTile(battery: .shared)
-            case .claude: ClaudeTile(usage: stores.claude)
+        if let spec = item.spec {
+            spec.view(WidgetContext(id: item.id, options: Options(item.options, spec.options), at: item.at, stores: stores,
+                                    change: { ConfigStore.shared.change(item.id, $0, to: $1) }))
+                // A click on a widget isn't a click on empty space.
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .modifier(PointerLight(shape: spec.shape, off: still))
+                .environment(\.look, TileLook(Options(item.options, [])))
+                .environment(\.sample, stores.feeds.sample && !Demo.isOn)
+                .environment(\.unit, u * fit(spec))
+        } else {
+            VStack(spacing: 6 * u) {
+                Image(systemName: "questionmark.square.dashed").font(.system(size: 22 * u))
+                Text("This version doesn't have this widget").font(.system(size: 12 * u)).multilineTextAlignment(.center)
             }
+            .foregroundStyle(.quiet).padding(10 * u)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).glass()
         }
-        // A click on a widget isn't a click on empty space.
-        .contentShape(Rectangle())
-        .onTapGesture {}
-        .modifier(PointerLight(kind: kind))
     }
-}
 
-/// Smoked glass over the blurred desktop, for widgets that are lists or graphs.
-struct Glass: ViewModifier {
-    @Environment(\.unit) private var u
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 26 * u, style: .continuous)
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(shape.fill(Color.black.opacity(0.36)))
-            .overlay(shape.strokeBorder(.white.opacity(0.09), lineWidth: 1))
-            .clipShape(shape)
+    /// How much larger it is than it was designed to be.
+    private func fit(_ spec: WidgetSpec) -> CGFloat {
+        guard spec.scales else { return 1 }
+        return min(BoardLayout.length(item.at.w) / BoardLayout.length(spec.size.w), BoardLayout.length(item.at.h) / BoardLayout.length(spec.size.h))
     }
 }
 

@@ -145,7 +145,8 @@ struct MusicTile: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
     /// A picture of the window can't wait for the moving one to load.
-    private var moving: Bool { store.config.movingCovers && !calm && !BoardSnapshot.isOn }
+    @Environment(\.sample) private var sample
+    private var moving: Bool { store.config.movingCovers && !calm && !BoardSnapshot.isOn && !sample }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {

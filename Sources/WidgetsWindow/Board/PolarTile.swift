@@ -5,6 +5,7 @@ import SwiftUI
 
 struct PolarTile: View {
     @ObservedObject var polar: Polar
+    @Environment(\.sample) private var sample
     @ObservedObject private var auth = PolarAuth.shared
     @Environment(\.unit) private var u
     /// The workout last pointed at. Until then it's the latest one.
@@ -14,7 +15,7 @@ struct PolarTile: View {
         VStack(alignment: .leading, spacing: 0) {
             TileTitle(text: "Polar", help: "Open Polar Flow") { Apps.open(url: "https://flow.polar.com/diary") }
                 .padding(.bottom, 16 * u)
-            if !Demo.isOn, !auth.hasToken {
+            if !Demo.isOn, !sample, !auth.hasToken {
                 TileNote(text: "Connect Polar to see your sleep, heart rate and activity here.", button: "Connect Polar", action: openAccounts)
                 Spacer()
             } else if let error = polar.error, polar.day == nil {
