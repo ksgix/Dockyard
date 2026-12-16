@@ -157,15 +157,20 @@ enum Web {
     }
 
     static func data(_ base: String, _ query: [String: String] = [:], headers: [String: String] = [:], method: String = "GET", body: Data? = nil, limit: Int = 12_000_000) async throws -> Data {
+        try await answer(base, query, headers: headers, method: method, body: body, limit: limit).data
+    }
+
+    /// With what stands above the answer, where some keep the pass for the next question.
+    static func answer(_ base: String, _ query: [String: String] = [:], headers: [String: String] = [:], method: String = "GET", body: Data? = nil, limit: Int = 12_000_000) async throws -> (data: Data, head: HTTPURLResponse?) {
         var r = URLRequest(url: try url(base, query), cachePolicy: .reloadIgnoringLocalCacheData)
         r.httpMethod = method
         r.httpBody = body
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
         let (data, response) = try await session.data(for: r)
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let head = response as? HTTPURLResponse, code = head?.statusCode ?? 0
         guard (200..<300).contains(code) else { throw Status(code: code) }
         guard data.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
-        return data
+        return (data, head)
     }
 
     static func json(_ base: String, _ query: [String: String] = [:], headers: [String: String] = [:], method: String = "GET", send: Any? = nil) async throws -> JSON {

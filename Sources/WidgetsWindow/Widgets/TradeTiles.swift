@@ -5,7 +5,7 @@ import SwiftUI
 extension Catalog {
     static let tradeWidgets: [WidgetSpec] = [
         .fed("portfolio", "Portfolio", "chart.pie.fill", .money, "What your account is worth, and what's in it. It only reads", size: (4, 4), least: (3, 2), most: (7, 9),
-             keywords: "trading broker trading212 interactive brokers ibkr alpaca coinbase kraken binance bybit stocks etf crypto shares",
+             keywords: "trading broker trading212 interactive brokers ibkr capital.com cfd forex alpaca coinbase kraken binance bybit stocks etf crypto shares",
              options: [.choice("from", "Account", Broker.allCases.map { ($0.rawValue, $0.service.title) }), .toggle("hide", "Hide the amounts")],
              services: { [Broker(rawValue: $0["from"])?.service ?? .trading212] }, PortfolioFeed.self, key: { $0["from"] }) { f, c in PortfolioTile(feed: f, hide: c.options.on("hide")) },
         .fed("candles", "Candles", "chart.bar.xaxis", .money, "A live candle chart of any coin", size: (5, 3), least: (3, 2), most: (12, 8), keywords: "trading candlestick chart bitcoin ethereum crypto price live",

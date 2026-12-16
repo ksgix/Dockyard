@@ -67,7 +67,7 @@ Some widgets can read from several apps. Choose one in the widget's options.
 | Tasks | TickTick, Apple Reminders, Things, OmniFocus, Todoist, Notion, Linear, Jira, Asana, ClickUp, GitHub, GitLab |
 | Your day, training week, sleep | [Polar](#connecting-polar), Oura, WHOOP, Withings, Apple Health. Garmin, Suunto, COROS and Wahoo through [Intervals.icu](https://intervals.icu). Strava for workouts only |
 | Weight | Withings, Intervals.icu |
-| Portfolio | Trading 212, Interactive Brokers, Alpaca, Coinbase, Kraken, Binance, Bybit |
+| Portfolio | Trading 212, Interactive Brokers, Capital.com, Alpaca, Coinbase, Kraken, Binance, Bybit |
 | Notes | Apple Notes, or a folder of Markdown files such as an Obsidian vault |
 | Continue watching | Plex, Jellyfin |
 | Bookshelf, film diary | Open Library or titles you type, Letterboxd |
@@ -87,7 +87,7 @@ Accounts are set up in Settings → Accounts. Each one says where to get what it
 
 ### Portfolio
 
-The portfolio widget shows what your account is worth, how it moved and what you hold. It only reads: there is no code in Widgets Window that places an order or moves money. Create a key that can only read, and leave trading and withdrawals off. An option hides the amounts and leaves the percentages. The money widgets show numbers, not advice.
+The portfolio widget shows what your account is worth, how it moved and what you hold. It only reads: there is no code in Widgets Window that places an order or moves money. Create a key that can only read, and leave trading and withdrawals off. **Capital.com** has no read-only keys, so its key could also trade if someone else got it; you can pause it in Capital.com. For its open trades the widget shows the margin, not the full size. An option hides the amounts and leaves the percentages. The money widgets show numbers, not advice.
 
 ## The studio
 

@@ -10,7 +10,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
     case wakatime, twelvedata, steam, homeassistant
     case notion, jira, gitlab, slack, toggl, vercel, sentry, plausible
     case withings, twitch, plex, jellyfin, readwise, hue
-    case trading212, alpaca, ibkr, coinbase, kraken, binance, bybit
+    case trading212, ibkr, capital, alpaca, coinbase, kraken, binance, bybit
     var id: String { rawValue }
 
     struct Field: Identifiable {
@@ -59,6 +59,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: "Trading 212"
         case .alpaca: "Alpaca"
         case .ibkr: "Interactive Brokers"
+        case .capital: "Capital.com"
         case .coinbase: "Coinbase"
         case .kraken: "Kraken"
         case .binance: "Binance"
@@ -98,6 +99,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: "chart.pie"
         case .alpaca: "chart.pie"
         case .ibkr: "chart.pie"
+        case .capital: "chart.pie"
         case .coinbase: "chart.pie"
         case .kraken: "chart.pie"
         case .binance: "chart.pie"
@@ -137,6 +139,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: "Your Invest or ISA account"
         case .alpaca: "Your account, real or paper"
         case .ibkr: "Your account at the last close"
+        case .capital: "Your balance and open trades"
         case .coinbase: "Your coins"
         case .kraken: "Your coins"
         case .binance: "Your coins"
@@ -178,6 +181,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: [Field(id: "key", title: "API key"), Field(id: "token", title: "API secret")]
         case .alpaca: [Field(id: "key", title: "Key ID", prompt: "AK… or PK…"), Field(id: "token", title: "Secret key")]
         case .ibkr: [Field(id: "query", title: "Flex query ID", secret: false), Field(id: "token", title: "Flex token")]
+        case .capital: [Field(id: "login", title: "Email", secret: false), Field(id: "key", title: "API key"), Field(id: "token", title: "The key's custom password"), Field(id: "kind", title: "Live or demo", prompt: "live", secret: false, usual: "live")]
         case .coinbase: [Field(id: "key", title: "Key name", prompt: "organizations/…/apiKeys/…"), Field(id: "token", title: "Private key")]
         case .kraken: [Field(id: "key", title: "API key"), Field(id: "token", title: "Private key")]
         case .binance: [Field(id: "key", title: "API key"), Field(id: "token", title: "Secret key")]
@@ -221,6 +225,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: "In Trading 212, open Settings → API and generate a key that may only read account data and the portfolio. Widgets Window never places an order."
         case .alpaca: "Create API keys on Alpaca's dashboard. Keys that start with PK belong to the paper account. Widgets Window only reads."
         case .ibkr: "In the Client Portal, open Performance & Reports → Flex Queries. Create an Activity query in XML with Open Positions and Net Asset Value in Base, then switch on the Flex Web Service for a token. These reports can't trade."
+        case .capital: "In Capital.com, switch on two-factor sign-in, then open Settings → API integrations and generate a key. Fill in the custom password you give that key, not the one you sign in with. Capital.com has no read-only keys, so whoever has this one could also trade with it. Widgets Window only reads, and keeps the key in your Keychain. You can pause the key in Capital.com at any time."
         case .coinbase: "Create a Secret API key with only the View permission, and paste both parts."
         case .kraken: "Create an API key with only the Query Funds permission."
         case .binance: "Create an HMAC API key and leave only Enable Reading switched on."
@@ -261,6 +266,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .hue: nil
         case .trading212: ("See how", "https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key")
         case .alpaca: ("Open Alpaca", "https://app.alpaca.markets")
+        case .capital: ("Open Capital.com", "https://capital.com/trading/platform")
         case .ibkr: ("Open Interactive Brokers", "https://www.interactivebrokers.com/sso/resolver?action=RM_FLEX_QUERIES")
         case .coinbase: ("Open Coinbase", "https://portal.cdp.coinbase.com/access/api")
         case .kraken: ("Open Kraken", "https://pro.kraken.com/app/settings/api")
