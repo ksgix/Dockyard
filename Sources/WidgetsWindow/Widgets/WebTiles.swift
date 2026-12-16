@@ -319,8 +319,11 @@ private struct LaunchTile: View {
                         TimelineView(.periodic(from: .now, by: l.sure ? 1 : 60)) { _ in
                             let s = l.date.timeIntervalSinceNow
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(l.sure ? Self.clock(s) : l.date.formatted(.dateTime.day().month(.abbreviated))).font(.numeral(46 * u)).contentTransition(.numericText(countsDown: true)).lineLimit(1).minimumScaleFactor(0.6)
-                                    .foregroundStyle(s < 600 && s > 0 && l.sure ? Palette.orange : .white)
+                                let text = l.sure ? Self.clock(s) : l.date.formatted(.dateTime.day().month(.abbreviated)), color = s < 600 && s > 0 && l.sure ? Palette.orange : Color.white
+                                ViewThatFits(in: .horizontal) {
+                                    RollingText(text: text, value: s, size: 46, color: color)
+                                    RollingText(text: text, value: s, size: 32, color: color)
+                                }
                                 Text(s < 0 ? "Should be flying by now" : l.sure ? l.date.formatted(.dateTime.weekday(.wide).hour().minute()) : "No exact time yet").font(.system(size: 13 * u)).foregroundStyle(.quiet)
                             }
                         }

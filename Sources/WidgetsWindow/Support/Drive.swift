@@ -51,6 +51,8 @@ enum Drive {
             w.orderFrontRegardless()
             var rest: [(String, Double)] = []
             let only = CommandLine.arguments.drop { $0 != "--idle" }.dropFirst()
+            // All of them would also ask for your calendar, mail and music. That takes naming them.
+            guard Demo.isOn || !only.isEmpty else { print("Name the widgets, or add --demo before --idle."); exit(1) }
             for s in Catalog.all where only.isEmpty || only.contains(s.id) {
                 var tries: [[String: String]] = [[:]]
                 if s.id == "scene", case .choice(let v)? = s.options.first?.form { tries = v.map { ["scene": $0.value] } }
@@ -59,9 +61,10 @@ enum Drive {
                     w.contentView = NSHostingView(rootView: BoardTile(item: i, stores: .shared).environment(\.unit, 1).frame(width: BoardLayout.length(i.at.w), height: BoardLayout.length(i.at.h)).frame(width: 900, height: 900))
                     Stores.shared.activate([i])
                     await wait(2.2)
-                    let a = spent()
-                    await wait(3)
-                    rest.append((s.id + (t.values.first.map { " " + $0 } ?? ""), (spent() - a) / 3 * 100))
+                    // The quietest of three stretches: what it costs once everything has drawn itself in.
+                    var least = 1000.0
+                    for _ in 0..<3 { let a = spent(); await wait(1.5); least = min(least, (spent() - a) / 1.5 * 100) }
+                    rest.append((s.id + (t.values.first.map { " " + $0 } ?? ""), least))
                 }
             }
             for (n, c) in rest.sorted(by: { $0.1 > $1.1 }) { print(String(format: "%5.1f%%  ", c) + n) }

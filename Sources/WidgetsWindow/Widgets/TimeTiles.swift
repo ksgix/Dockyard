@@ -326,8 +326,7 @@ private struct TimerTile: View {
             Ring(part: left / max(1, whole), color: color, width: 13) {
                 VStack(spacing: 4 * u) {
                     Text(timer.resting ? "Break" : "Focus").font(.system(size: 14 * u, weight: .medium)).foregroundStyle(.quiet)
-                    Text(String(format: "%d:%02d", Int(left.rounded(.up)) / 60, Int(left.rounded(.up)) % 60)).font(.numeral(64 * u)).contentTransition(.numericText(countsDown: true))
-                        .animation(.snappy(duration: 0.25), value: Int(left.rounded(.up)))
+                    RollingText(text: String(format: "%d:%02d", Int(left.rounded(.up)) / 60, Int(left.rounded(.up)) % 60), value: left, size: 64)
                     HStack(spacing: 8 * u) {
                         button(timer.running ? "pause.fill" : "play.fill", timer.running ? "Pause" : "Start", color) { timer.toggle(focus: focus, rest: rest) }
                         if timer.running || timer.left != nil { button("arrow.counterclockwise", "Start over", .white.opacity(0.18)) { timer.reset() } }

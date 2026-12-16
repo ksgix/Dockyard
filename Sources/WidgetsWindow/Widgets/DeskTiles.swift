@@ -22,7 +22,7 @@ extension Catalog {
         },
         WidgetSpec("breathe", "Breathe", "wind", .health, "Click, and breathe with the circle", size: (3, 3), least: (2, 2), most: (7, 7), keywords: "breathing calm meditation relax",
                    options: [.choice("way", "Rhythm", Breath.ways.map { ($0.id, $0.name) })]) { BreatheTile(way: Breath.way($0.options["way"])) },
-        WidgetSpec("calculator", "Calculator", "plus.forwardslash.minus", .mac, "Type a sum, or press the keys", size: (3, 4), least: (2, 1), most: (5, 7), keywords: "sums maths calculator") { _ in CalculatorTile() },
+        WidgetSpec("calculator", "Calculator", "plus.forwardslash.minus", .mac, "Type a sum, or press the keys", size: (3, 4), least: (2, 1), most: (5, 7), scales: false, keywords: "sums maths calculator") { _ in CalculatorTile() },
     ]
 }
 
@@ -245,7 +245,7 @@ private struct AnkiTile: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(number).font(.numeral(h * 0.36)).lineLimit(1).minimumScaleFactor(0.5).frame(height: h * 0.34)
                 Spacer(minLength: 0)
-                Text(name).font(.system(size: max(8, h * 0.1), weight: .semibold)).lineLimit(2)
+                Text(name).font(.system(size: max(8, h * 0.1), weight: .semibold)).lineLimit(name.contains(" ") ? 2 : 1).minimumScaleFactor(0.6)
             }
             .foregroundStyle(Color(white: 0.12)).padding(h * 0.1).frame(width: w, height: h, alignment: .topLeading)
             .background { RoundedRectangle(cornerRadius: h * 0.09, style: .continuous).fill(.white).overlay(RoundedRectangle(cornerRadius: h * 0.09, style: .continuous).fill(LinearGradient(colors: [c.opacity(0.25), c.opacity(0.7)], startPoint: .top, endPoint: .bottom))).shadow(color: .black.opacity(0.3), radius: 5 * u, y: 3 * u) }

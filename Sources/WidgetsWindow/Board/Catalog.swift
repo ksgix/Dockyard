@@ -142,7 +142,7 @@ enum Catalog {
         WidgetSpec("weather", "Weather", "cloud.sun.fill", .weather, "The sky outside, and the days ahead", size: (5, 4), least: (4, 3), most: (9, 7), shape: .sky,
                    options: [WidgetOption(id: "city", title: "City", form: .city)],
                    sources: { [$0.stores.weather(in: $0.options["city"])] }) { WeatherTile(w: $0.stores.weather(in: $0.options["city"])) },
-        WidgetSpec("clock", "Clock", "clock.fill", .time, "Hands that sweep, and the date", size: (3, 3), least: (2, 2), most: (6, 6), shape: .circle) { _ in ClockTile() },
+        WidgetSpec("clock", "Clock", "clock.fill", .time, "Sixty marks that light up as the minute passes", size: (3, 3), least: (2, 2), most: (6, 6), shape: .circle) { _ in ClockTile() },
         WidgetSpec("music", "Music", "music.note", .music, "What's playing, with a cover that moves to the bass", size: (4, 3), least: (3, 2), most: (8, 6), shape: .cover,
                    keywords: "spotify apple music last.fm listenbrainz tidal deezer", options: [player], services: playerAccount, sources: ears) { c in
             PlayerPick(players: Stores.players(c.options["from"]).map(c.stores.player)) { MusicTile(np: $0) }
@@ -153,7 +153,7 @@ enum Catalog {
             if let app = HealthApp(c.options), app != .polar { HealthTile(feed: c.feeds.get(HealthFeed.self, app.rawValue)) } else { PolarTile(polar: c.stores.polar) }
         },
         WidgetSpec("tasks", "Tasks", "checklist", .tasks, "Today's tasks: tick them off or add one", size: (4, 5), least: (3, 3), most: (7, 12), scales: false,
-                   keywords: "ticktick todoist linear asana clickup github issues reminders to do",
+                   keywords: "ticktick todoist linear asana clickup github gitlab jira notion things omnifocus issues reminders to do",
                    options: [.choice("from", "From", TaskApp.allCases.map { ($0.rawValue, $0.name) })],
                    services: { TaskApp($0)?.service.map { [$0] } ?? [] },
                    sources: { TaskApp($0.options) == .ticktick ? [$0.stores.tasksSource] : [$0.feeds.get(TaskFeed.self, $0.options["from"])] }) { c in
@@ -161,7 +161,7 @@ enum Catalog {
         },
         WidgetSpec("reminders", "Reminders", "list.bullet.rectangle.portrait.fill", .tasks, "Apple Reminders on a paper page you can turn", size: (3, 3), least: (2, 2), most: (6, 6), shape: .page,
                    sources: { [$0.stores.remindersSource] }) { RemindersTile(r: $0.stores.reminders) },
-        WidgetSpec("habits", "Habits", "square.grid.3x3.fill", .tasks, "TickTick habits as a graph of your year", size: (5, 2), least: (4, 2), most: (10, 4),
+        WidgetSpec("habits", "Habits", "square.grid.3x3.fill", .tasks, "Your TickTick habits over the last seven days", size: (5, 2), least: (4, 2), most: (10, 4),
                    services: { _ in [.ticktick] }, sources: { [$0.stores.habitsSource] }) { HabitsTile(h: $0.stores.habits) },
         WidgetSpec("github", "GitHub", "chevron.left.forwardslash.chevron.right", .code, "Your contribution graph", size: (3, 2), least: (3, 2), most: (9, 4),
                    services: { _ in [.github] }, sources: { [$0.stores.githubSource] }) { GitHubTile(gh: $0.stores.github) },

@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.0</string>
+	<string>2.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -30,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Widgets Window shows what Spotify or Apple Music is playing and controls it.</string>
+	<string>Widgets Window shows what Spotify or Apple Music is playing and controls it. With their widgets it also shows your new mail, notes and tasks from Mail, Notes, Things or OmniFocus.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Widgets Window shows your next events in the Agenda widget.</string>
 	<key>NSCalendarsUsageDescription</key>
@@ -38,7 +38,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Widgets Window talks to your own Home Assistant for the Home widget.</string>
+	<string>Widgets Window talks to your own Home Assistant, Hue lights, Plex or Jellyfin for their widgets.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSAudioCaptureUsageDescription</key>

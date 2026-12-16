@@ -2,7 +2,7 @@
 
 # Widgets Window
 
-Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focus while the widgets come into focus on top of it. There are 64 of them, from weather, music and tasks to the space station, your sleep and last night's scores. Put them where you like, or draw your own in the studio. Press it again and they're gone. Nothing sits on your wallpaper, and nothing is drawn while the widgets are away.
+Your widgets, one shortcut away. Press **⌥W** and your screen goes out of focus while the widgets come into focus on top of it. There are 98 of them, from weather, music and tasks to your portfolio, your next train and last night's scores. Put them where you like, or draw your own in the studio. Press it again and they're gone. Nothing sits on your wallpaper, and nothing is drawn while the widgets are away.
 
 A native macOS app in Swift and SwiftUI.
 
@@ -37,14 +37,17 @@ Settings → Layout does the same in a small copy of your screen. Settings → G
 | Time | Clock, world clocks, sweeping clock, flip clock, word clock, focus timer, countdown, the year in dots, month |
 | Sky and weather | Weather with a moving sky, next 24 hours, air quality, sun path, moon, space station, earthquakes, rocket launches |
 | Music | Music with a [moving cover](#moving-covers), a record player, now playing |
-| Health | Your day (sleep, heart rate, workouts, steps), training week, sleep |
-| Tasks | Tasks, calendar and reminders, habits, agenda |
-| Your Mac | Screen time, battery, processor, memory, network, disk, busiest apps, device batteries, uptime, volume, apps, shortcuts, recent files, home |
-| Code | GitHub, a repository, [Claude limits](#claude-limits), coding time, npm downloads, is it down? |
-| Money | Crypto, currency, shares |
-| News | News, Hacker News, on this day, Bluesky |
+| Health | Your day (sleep, heart rate, workouts, steps), training week, sleep, weight, water, breathe |
+| Tasks | Tasks, calendar and reminders, habits, agenda, new mail, notes, flashcards |
+| Your Mac | Screen time, battery, processor, memory, network, disk, busiest apps, device batteries, uptime, volume, apps, shortcuts, recent files, calculator, home |
+| Code and work | GitHub, a repository, [Claude limits](#claude-limits), coding time, npm downloads, is it down?, builds, Vercel, Sentry, website visitors, Docker containers, Slack mentions, tracked time |
+| Money | [Portfolio](#portfolio), candles, market map, fear and greed, crypto, currency, shares |
+| News | News, Hacker News, on this day |
+| Social and video | YouTube, Twitch, Bluesky, Mastodon, Lemmy, Discord, Stack Overflow |
+| Books, films and shows | Bookshelf, film diary, continue watching, next episodes, podcasts |
+| Travel | Flight, departures, planes overhead |
 | Games and sport | Scores, Formula 1, chess, Steam |
-| Pictures and fun | Note, photo frame, scene, picture of the day, xkcd, dogs and cats |
+| Pictures and fun | Note, photo frame, scene, picture of the day, xkcd, dogs and cats, a thought, Hue lights |
 
 Most of them need nothing from you. The public data comes from open services such as Open-Meteo, Wikimedia, the US Geological Survey and ESPN, and is asked for only while the widget is on screen.
 
@@ -52,15 +55,24 @@ Most of them need nothing from you. The public data comes from open services suc
 
 ![A second sheet: recent files, an agenda, a note, air quality, currency, Hacker News, the space station on a map, a rocket launch, shares, news, scores and Formula 1](docs/widgets-2.jpg)
 
+![A third sheet: notes, tracked time, flashcards, a calculator, YouTube, a market map, films, books, Twitch, a portfolio, candles, Mastodon, builds and containers, all with made-up data](docs/widgets-3.jpg)
+
 ### Where the data comes from
 
-Three kinds of widget can read from several apps. Choose one in the widget's options.
+Some widgets can read from several apps. Choose one in the widget's options.
 
 | Widget | Can come from |
 |---|---|
 | Music, record player, now playing | Spotify, Apple Music, or whichever of the two plays. Tidal, Deezer, YouTube Music and others through Last.fm or ListenBrainz |
-| Tasks | TickTick, Apple Reminders, Todoist, Linear, Asana, ClickUp, GitHub |
-| Your day, training week, sleep | [Polar](#connecting-polar), Strava, Oura, WHOOP, Apple Health. Garmin, Suunto, COROS and Wahoo through [Intervals.icu](https://intervals.icu) |
+| Tasks | TickTick, Apple Reminders, Things, OmniFocus, Todoist, Notion, Linear, Jira, Asana, ClickUp, GitHub, GitLab |
+| Your day, training week, sleep | [Polar](#connecting-polar), Oura, WHOOP, Withings, Apple Health. Garmin, Suunto, COROS and Wahoo through [Intervals.icu](https://intervals.icu). Strava for workouts only |
+| Weight | Withings, Intervals.icu |
+| Portfolio | Trading 212, Interactive Brokers, Alpaca, Coinbase, Kraken, Binance, Bybit |
+| Notes | Apple Notes, or a folder of Markdown files such as an Obsidian vault |
+| Continue watching | Plex, Jellyfin |
+| Bookshelf, film diary | Open Library or titles you type, Letterboxd |
+| Builds | GitHub Actions, GitLab |
+| A thought | ZenQuotes, or your own highlights from Readwise |
 
 Accounts are set up in Settings → Accounts. Each one says where to get what it asks for. A few things to know:
 
@@ -70,6 +82,12 @@ Accounts are set up in Settings → Accounts. Each one says where to get what it
 - **Last.fm and ListenBrainz** only tell what's playing, so there are no buttons to skip or pause.
 - For streamed **Apple Music** songs, Apple's app often has no cover to give. Widgets Window then asks Apple's iTunes Search for it, with the song's title and artist.
 - **Shares** need a free key from Twelve Data.
+- **Mail, Notes, Things and OmniFocus** are read from the app on your Mac, so the app has to be running. macOS asks you once for each.
+- **Hue lights**: press the button on the bridge, then Pair in Settings → Accounts.
+
+### Portfolio
+
+The portfolio widget shows what your account is worth, how it moved and what you hold. It only reads: there is no code in Widgets Window that places an order or moves money. Create a key that can only read, and leave trading and withdrawals off. An option hides the amounts and leaves the percentages. The money widgets show numbers, not advice.
 
 ## The studio
 
@@ -113,8 +131,9 @@ When the numbers are more than five minutes old as you open the window, or when 
 ## Light on resources
 
 - The window is created when you open it and destroyed when you close it. Each widget is built at its turn in the opening animation, not before.
-- While it's closed, Widgets Window fetches nothing and listens to nothing except app switches and the screen going to sleep, which it needs to count screen time.
-- While it's open, macOS's own compositor moves the sky, the battery and the music bars. Widgets Window itself wakes once a second.
+- Only the widgets on the open page work. Each one starts what it needs, such as a reading of the processor or a web feed, and that stops when you turn the page, remove the widget or choose another source. A widget you haven't placed costs nothing.
+- While it's closed, Widgets Window fetches nothing and listens to nothing except app switches and the screen going to sleep, which it needs to count screen time, and only if you have the screen time widget.
+- While it's open, macOS's own compositor moves the sky, the battery, the music bars, and the numbers that change every second. Widgets Window itself wakes once a second.
 - The moving cover is animated by macOS itself, one short animation for each bass hit. With music playing, version 1.0's widgets together took about 1% of one processor core on an M4 Pro. When you pause or close the window, Widgets Window stops listening.
 - With Reduce Motion on, the widgets fade in and stay still.
 
@@ -145,7 +164,7 @@ This builds `build/Widgets Window.app` and copies it to `/Applications`. The cop
 
 The script signs the app with your Apple Development identity if you have one. That way macOS remembers Widgets Window's permissions across rebuilds.
 
-Widgets Window asks for a permission only when a widget first needs it: Automation, to show and control Spotify or Apple Music, System Audio Recording, to hear the bass in what Spotify plays, Reminders, Calendars for the agenda, and the local network for Home Assistant. The shortcut needs none. Tokens are kept in your login Keychain.
+Widgets Window asks for a permission only when a widget first needs it: Automation, to show and control Spotify or Apple Music, System Audio Recording, to hear the bass in what Spotify plays, Reminders, Calendars for the agenda, Automation again for Mail, Notes, Things and OmniFocus, and the local network for Home Assistant, Hue, Plex and Jellyfin. The shortcut needs none. Tokens are kept in your login Keychain.
 
 ## Coming from the bar
 
@@ -183,7 +202,7 @@ swift build && .build/debug/WidgetsWindow --open
 | `--set <widget>.<option>=<value>` | With `--snapshot`: another choice in a widget's options, such as `tasks.from=linear` |
 | `--check` | Debug builds: tries every widget with every choice at three sizes, the studio, the settings and the readers for each service |
 | `--drive [folder]` | Debug builds: uses the window and the studio with mouse and key events. It takes over the screen, so run it in a virtual machine |
-| `--idle [widget…]` | Debug builds: how much of the processor each widget takes at rest |
+| `--idle [widget…]` | Debug builds: how much of the processor each widget takes at rest. Without names it needs `--demo` before it |
 | `--sky <name>`, `--night` | With `--demo`: another sky in the weather widget (`clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `storm`) |
 | `--sky-snapshot out.png` | Renders every weather sky to one sheet, at the widget's real size |
 | `--fake-battery <percent>` | Shows the battery as if it were at that level, on battery power |
@@ -291,6 +310,10 @@ Dock icons are always square, so this prototype cheats:
 Choose the widgets and their order with `defaults write app.dockyard.tile.overlay widgets -array nowplaying weather github ticktick folder reminders screentime`. To change a widget's width, add `:<icons>`, for example `weather:2`. Folders are 1 icon wide by default and the rest are 3. Make the block in `dock-tweaks.sh widgets <n>` match the total width.
 
 Dock Overlay needs the Accessibility permission. It falls behind while the Dock magnifies, and only supports a Dock at the bottom of the screen.
+
+## Thanks
+
+The public data comes from others who share it: [Open-Meteo](https://open-meteo.com), Wikimedia, USGS, [TVmaze](https://www.tvmaze.com) (CC BY-SA), [Open Library](https://openlibrary.org), [ZenQuotes](https://zenquotes.io), [Transitous](https://transitous.org/sources/) and OpenStreetMap contributors for departures, [adsb.lol](https://adsb.lol) and [adsbdb](https://www.adsbdb.com) for flights, [CoinGecko](https://www.coingecko.com), [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) and Coinbase for crypto. Widgets Window isn't affiliated with any of the services it shows.
 
 ## Contributing
 

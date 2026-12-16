@@ -63,29 +63,69 @@ private struct ProcessorTile: View {
             Spacer(minLength: 6 * u)
             HStack(alignment: .bottom, spacing: 14 * u) {
                 HStack(alignment: .firstTextBaseline, spacing: 1 * u) {
-                    Text("\(Int((mac.cpu * 100).rounded()))").font(.numeral(62 * u)).contentTransition(.numericText(value: mac.cpu))
+                    RollingText(text: "\(Int((mac.cpu * 100).rounded()))", value: mac.cpu, size: 62)
                     Text("%").font(.system(size: 18 * u, weight: .medium)).foregroundStyle(.quiet)
                 }
                 .frame(height: 46 * u)
-                HStack(alignment: .bottom, spacing: 3 * u) {
-                    ForEach(Array(mac.cores.enumerated()), id: \.offset) { _, c in
-                        GeometryReader { g in
-                            RoundedRectangle(cornerRadius: 3 * u).fill(.white.opacity(0.1))
-                                .overlay(alignment: .bottom) {
-                                    RoundedRectangle(cornerRadius: 3 * u).fill(LinearGradient(colors: [color, color.mix(0.45)], startPoint: .top, endPoint: .bottom)).frame(height: max(3 * u, g.size.height * c))
-                                }
-                        }
-                    }
-                }
+                Columns(values: mac.cores, color: color, gap: 3 * u)
                 .frame(height: 58 * u)
             }
             Spacer(minLength: 8 * u)
             LiveLine(values: mac.past["cpu"] ?? [], low: 0, high: 1, color: color).frame(height: 30 * u)
         }
-        .animation(.easeOut(duration: 0.6), value: mac.cpu)
-        .animation(.easeOut(duration: 0.6), value: mac.cores)
         .accessibilityElement(children: .combine)
         .card()
+    }
+}
+
+/// Bars that rise and fall. Core Animation moves them, so the app itself does nothing per frame.
+private struct Columns: NSViewRepresentable {
+    let values: [Double], color: Color, gap: CGFloat
+    func makeNSView(context: Context) -> ColumnsView { ColumnsView() }
+    func updateNSView(_ v: ColumnsView, context: Context) { v.set(values, NSColor(color), NSColor(color.mix(0.45)), gap, calm: context.environment.accessibilityReduceMotion) }
+}
+
+private final class ColumnsView: NSView {
+    private var bars: [(back: CALayer, fill: CAGradientLayer)] = []
+    private var values: [Double] = [], top = NSColor.white, bottom = NSColor.white, gap: CGFloat = 0, calm = false
+    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func set(_ values: [Double], _ top: NSColor, _ bottom: NSColor, _ gap: CGFloat, calm: Bool) {
+        guard values != self.values || top != self.top || bottom != self.bottom || gap != self.gap else { return }
+        let fresh = values.count != self.values.count
+        (self.values, self.top, self.bottom, self.gap, self.calm) = (values, top, bottom, gap, calm)
+        place(moves: !fresh && !calm)
+    }
+    override func layout() { super.layout(); place(moves: false) }
+
+    private func place(moves: Bool) {
+        guard bounds.width > 1, !values.isEmpty else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        while bars.count > values.count { let b = bars.removeLast(); b.back.removeFromSuperlayer(); b.fill.removeFromSuperlayer() }
+        while bars.count < values.count {
+            let b = (back: CALayer(), fill: CAGradientLayer())
+            b.back.backgroundColor = NSColor.white.withAlphaComponent(0.1).cgColor
+            b.fill.startPoint = CGPoint(x: 0.5, y: 1); b.fill.endPoint = CGPoint(x: 0.5, y: 0)
+            b.fill.anchorPoint = CGPoint(x: 0.5, y: 0)
+            layer?.addSublayer(b.back); layer?.addSublayer(b.fill)
+            bars.append(b)
+        }
+        let w = (bounds.width - gap * CGFloat(values.count - 1)) / CGFloat(values.count), round = min(gap, w / 2)
+        for (i, b) in bars.enumerated() {
+            let x = CGFloat(i) * (w + gap), size = CGRect(x: 0, y: 0, width: w, height: max(gap, bounds.height * min(1, values[i])))
+            b.back.frame = CGRect(x: x, y: 0, width: w, height: bounds.height); b.back.cornerRadius = round
+            let from = b.fill.presentation()?.bounds ?? b.fill.bounds
+            b.fill.position = CGPoint(x: x + w / 2, y: 0); b.fill.bounds = size; b.fill.cornerRadius = round
+            b.fill.colors = [top.cgColor, bottom.cgColor]
+            guard moves, abs(from.height - size.height) > 0.5 else { continue }
+            let a = CABasicAnimation(keyPath: "bounds")
+            a.fromValue = NSValue(rect: from); a.toValue = NSValue(rect: size); a.duration = 0.6; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            b.fill.add(a, forKey: "rise")
+        }
+        CATransaction.commit()
     }
 }
 
@@ -118,7 +158,7 @@ private struct MemoryTile: View {
                 TileTitle(text: "Memory", help: "Open Activity Monitor") { Apps.open("com.apple.ActivityMonitor") }
                 Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline, spacing: 1 * u) {
-                    Text("\(Int((mac.memory * 100).rounded()))").font(.numeral(62 * u)).contentTransition(.numericText(value: mac.memory))
+                    RollingText(text: "\(Int((mac.memory * 100).rounded()))", value: mac.memory, size: 62)
                     Text("%").font(.system(size: 18 * u, weight: .medium)).opacity(0.8)
                 }
                 .frame(height: 50 * u)
@@ -126,7 +166,6 @@ private struct MemoryTile: View {
             }
             .padding(18 * u).shadow(color: .black.opacity(0.35), radius: 4 * u)
         }
-        .animation(.easeOut(duration: 0.5), value: mac.memory)
         .foregroundStyle(.white).glass()
     }
 }
@@ -158,7 +197,7 @@ private struct NetworkTile: View {
     private func speed(_ symbol: String, _ name: String, _ v: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2 * u) {
             Label(name, systemImage: symbol).font(.system(size: 13 * u, weight: .semibold)).foregroundStyle(color)
-            Text(Bytes.text(v) + "/s").font(.numeral(28 * u)).contentTransition(.numericText(value: v)).animation(.easeOut(duration: 0.4), value: v)
+            RollingText(text: Bytes.text(v) + "/s", value: v, size: 28)
         }
     }
 }
