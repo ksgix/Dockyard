@@ -13,8 +13,11 @@ struct TickTickTask: Identifiable, Equatable {
     let priority: Int
     /// TickTick's own list order (sortOrder), used for undated tasks.
     let order: Int
+    /// Its own page, where the app has one.
+    let link: String?
 
-    init(id: String, projectId: String, title: String, due: Date?, allDay: Bool = false, priority: Int = 0, order: Int = 0) {
+    init(id: String, projectId: String, title: String, due: Date?, allDay: Bool = false, priority: Int = 0, order: Int = 0, link: String? = nil) {
+        self.link = link
         self.id = id; self.projectId = projectId; self.title = title
         self.due = due; self.allDay = allDay; self.priority = priority; self.order = order
     }

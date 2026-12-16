@@ -3,8 +3,21 @@
 import Foundation
 import SwiftUI
 
+/// What the tasks widget needs from any app.
 @MainActor
-final class TickTickTasks: ObservableObject {
+protocol TaskStore: ObservableObject {
+    var items: [TickTickTask] { get }
+    var loaded: Bool { get }
+    var saveError: String? { get }
+    var deleted: TickTickTask? { get }
+    func complete(_ task: TickTickTask)
+    func add(_ title: String, priority: Int, onFail: @escaping (String) -> Void)
+    func delete(_ task: TickTickTask)
+    func undoDelete()
+}
+
+@MainActor
+final class TickTickTasks: ObservableObject, TaskStore {
     @Published private(set) var items: [TickTickTask] = []
     /// Shown for a few seconds under the list when completing a task fails.
     @Published var saveError: String?

@@ -136,6 +136,26 @@ private struct CoverDepth: ViewModifier {
     }
 }
 
+/// Shows the player you're using: the one that's playing, or that played last.
+struct PlayerPick<Content: View>: View {
+    let players: [NowPlaying]
+    @ViewBuilder let content: (NowPlaying) -> Content
+    var body: some View { Pick(a: players[0], b: players.last ?? players[0], content: content) }
+
+    private struct Pick: View {
+        @ObservedObject var a: NowPlaying
+        @ObservedObject var b: NowPlaying
+        let content: (NowPlaying) -> Content
+        var body: some View {
+            let n = a.playing != b.playing ? (a.playing ? a : b) : a.started != b.started ? (a.started > b.started ? a : b) : !a.running && b.running ? b : a
+            if let p = n.problem {
+                TileNote(text: p.text, button: p.account.map { "Connect \($0.title)" }) { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
+            } else { content(n) }
+        }
+    }
+}
+
 struct MusicTile: View {
     @ObservedObject var np: NowPlaying
     @ObservedObject private var store = ConfigStore.shared
@@ -170,14 +190,14 @@ struct MusicTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))   // tighter: a record sleeve
             // Covers all of that with the same picture and shade. It isn't clipped, as its light
             // reaches past the widget.
-            if moving, np.artwork != nil || !bare { MovingCover(art: np.artwork, playing: np.playing).transition(.opacity) }
+            if moving, np.artwork != nil || !bare { MovingCover(art: np.artwork, playing: np.playing && np.player == .spotify).transition(.opacity) }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .bottom, spacing: 12 * u) {
                     VStack(alignment: .leading, spacing: 3 * u) {
-                        Button { Apps.open(NowPlaying.bundleID) } label: {
+                        Button { np.open() } label: {
                             Text(title).font(.system(size: 24 * u, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading)
                         }
-                        .buttonStyle(.plain).help("Open Spotify")
+                        .buttonStyle(.plain).help("Open \(np.player.name)")
                         if !np.artist.isEmpty {
                             HStack(spacing: 7 * u) {
                                 Text(np.artist).font(.system(size: 15 * u)).opacity(0.8).lineLimit(1)
@@ -186,11 +206,11 @@ struct MusicTile: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    HStack(spacing: 4 * u) {
+                    if np.controls { HStack(spacing: 4 * u) {
                         if np.running { control("backward.fill", 15, "Previous") { np.send("previous track") } }
                         control(np.playing ? "pause.fill" : "play.fill", 27, np.playing ? "Pause" : "Play") { np.playPause() }
                         if np.running { control("forward.fill", 15, "Next") { np.send("next track") } }
-                    }
+                    } }
                 }
                 if np.duration > 0, np.running {
                     GeometryReader { g in
@@ -221,7 +241,7 @@ struct MusicTile: View {
 
     private var title: String {
         if !np.title.isEmpty { return np.title }
-        return np.error ?? (np.running ? "Nothing playing" : "Play something on Spotify")
+        return np.error ?? (np.running ? "Nothing playing" : np.controls ? "Play something on \(np.player.name)" : "Nothing heard yet")
     }
 
     private func control(_ symbol: String, _ size: CGFloat, _ name: String, _ action: @escaping () -> Void) -> some View {

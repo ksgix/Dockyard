@@ -7,23 +7,39 @@ struct PolarTile: View {
     @ObservedObject var polar: Polar
     @Environment(\.sample) private var sample
     @ObservedObject private var auth = PolarAuth.shared
+
+    var body: some View {
+        DayTile(day: polar.day, name: "Polar", page: "https://flow.polar.com/diary",
+                problem: !Demo.isOn && !sample && !auth.hasToken ? .connect(.polar, "Connect Polar to see your sleep, heart rate and activity here.")
+                    : polar.day == nil ? polar.error.map { Problem(text: $0, account: .polar) } : nil)
+    }
+}
+
+/// The same day from another app.
+struct HealthTile: View {
+    @ObservedObject var feed: HealthFeed
+    var body: some View { DayTile(day: feed.day, name: feed.app.name, page: feed.app.page, problem: feed.problem) }
+}
+
+struct DayTile: View {
+    let day: PolarDay?
+    let name: String
+    let page: String?
+    let problem: Problem?
     @Environment(\.unit) private var u
     /// The workout last pointed at. Until then it's the latest one.
     @State private var picked: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TileTitle(text: "Polar", help: "Open Polar Flow") { Apps.open(url: "https://flow.polar.com/diary") }
+            TileTitle(text: name, help: "Open \(name)", open: page.map { p in { Apps.open(url: p) } })
                 .padding(.bottom, 16 * u)
-            if !Demo.isOn, !sample, !auth.hasToken {
-                TileNote(text: "Connect Polar to see your sleep, heart rate and activity here.", button: "Connect Polar", action: openAccounts)
+            if let p = problem {
+                TileNote(text: p.text, button: p.account.map { "Connect \($0.title)" }) { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
                 Spacer()
-            } else if let error = polar.error, polar.day == nil {
-                TileNote(text: error, button: "Open Settings", action: openAccounts)
-                Spacer()
-            } else if let day = polar.day {
+            } else if let day {
                 if day.isEmpty {
-                    Text("Nothing from your watch yet today. Sync it with the Polar Flow app.")
+                    Text("Nothing yet today. Sync your watch with its app.")
                         .font(.system(size: 13 * u)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 } else {
@@ -32,7 +48,7 @@ struct PolarTile: View {
                     if day.beats.count > 1 || workout != nil || day.night?.stages.isEmpty == false && day.start < Calendar.current.startOfDay(for: day.end) {
                         DayStrip(day: day, shown: workout?.id, picked: $picked).padding(.vertical, 20 * u)
                     } else {
-                        Text("No heart rate yet today. Sync your watch with the Polar Flow app.")
+                        Text("No heart rate yet today.")
                             .font(.system(size: 13 * u)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 20 * u)
                         Spacer()
                     }
@@ -54,7 +70,7 @@ struct PolarTile: View {
                     activity(day)
                 }
             } else {
-                Text("Getting your day from Polar").font(.system(size: 13 * u)).foregroundStyle(.quiet)
+                Text("Getting your day").font(.system(size: 13 * u)).foregroundStyle(.quiet)
                 Spacer()
             }
         }
@@ -68,7 +84,9 @@ struct PolarTile: View {
             Text(night.asleep.durationText).font(.numeral(52 * u)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 40 * u)
             Text(slept(night)).font(.system(size: 13 * u)).foregroundStyle(.quiet).padding(.top, 8 * u)
         }
-        if let name = day.rechargeName {
+        if let r = day.recovery {
+            Text(r).font(.system(size: 13 * u)).padding(.top, 3 * u)
+        } else if let name = day.rechargeName {
             Text("Recovery: \(name)").font(.system(size: 13 * u)).padding(.top, 3 * u)
                 .help("Polar's Nightly Recharge: how well your body recovered during the night")
         }
@@ -116,7 +134,7 @@ private struct WorkoutSummary: View {
             if !pulse.isEmpty { line(pulse).padding(.top, 2 * u) }
             if let load = workout.load {
                 line("Cardio load \(load)" + (workout.loadLevel.map { ", \($0)" } ?? "")).padding(.top, 2 * u)
-                    .help("How hard the workout was on your heart. Polar compares it with your last 90 days.")
+                    .help("How hard the workout was on your heart")
             }
             if workout.beats.count >= 5 { WorkoutCurve(workout: workout, u: u).equatable().frame(height: 36 * u).padding(.top, 10 * u) }
             if workout.zones.contains(where: { $0.seconds > 0 }) { ZoneBar(workout: workout).padding(.top, 8 * u) }

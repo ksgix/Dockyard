@@ -13,6 +13,9 @@ final class Polar: ObservableObject {
     /// zones of those on the strip. A recording never changes, so each is fetched once.
     private var exercises: [[String: Any]] = []
     private var recordings: [String: [String: Any]] = [:]
+    /// The last weeks' workouts, without their recordings, and nights.
+    @Published var past: [PolarDay.Workout] = []
+    @Published var nights: [PolarDay.Night] = []
 
     func tick(maxAge: Double = 10 * 60) {
         if Date().timeIntervalSince(lastFetch) >= maxAge { refresh() }
@@ -43,6 +46,10 @@ final class Polar: ObservableObject {
                     }.value
                 }
                 let first = await read()
+                let weeks = exercises.compactMap { PolarDay.workout($0, .current) }.sorted { $0.start < $1.start }
+                if weeks != past { past = weeks }
+                let slept = PolarDay.nights(all[0].json)
+                if slept != nights { nights = slept }
                 let shown = first.workouts.map(\.id)
                 recordings = recordings.filter { shown.contains($0.key) }
                 let missing = shown.filter { recordings[$0] == nil }

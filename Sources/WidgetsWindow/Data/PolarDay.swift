@@ -48,6 +48,12 @@ struct PolarDay: Equatable {
     static let rechargeNames = ["very poor", "poor", "compromised", "OK", "good", "very good"]
     var rechargeName: String? { recharge.flatMap { (1...6).contains($0) ? Self.rechargeNames[$0 - 1] : nil } }
 
+    /// How rested you are, in another app's own words.
+    var recovery: String?
+
+    /// An empty day, for the other apps to fill.
+    init(start: Date, end: Date) { self.start = start; self.end = end }
+
     /// Puts AccessLink's answers together. Any of them can be missing: not every watch
     /// measures everything, and a day has no data until the watch syncs.
     init(sleep: Any?, recharge: Any?, heart: [Any?], activity: Any?, exercises: [Any] = [], now: Date = Date(), calendar: Calendar = .current) {
@@ -92,6 +98,12 @@ struct PolarDay: Equatable {
     func stage(at time: Date) -> Stage? { night?.stages.first { $0.start <= time && time < $0.end }?.stage }
 
     // MARK: Reading
+
+    /// The last two weeks' nights, oldest first.
+    static func nights(_ json: Any?) -> [Night] {
+        let all = (json as? [String: Any])?["nights"] as? [[String: Any]] ?? []
+        return all.sorted { ($0["date"] as? String ?? "") > ($1["date"] as? String ?? "") }.prefix(14).compactMap { night($0, .current) }.reversed()
+    }
 
     private static func night(_ n: [String: Any], _ calendar: Calendar) -> Night? {
         guard let day = day(n["date"], calendar),

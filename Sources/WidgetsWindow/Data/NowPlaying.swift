@@ -3,17 +3,50 @@ import CoreImage
 import QuartzCore
 import SwiftUI
 
-// MARK: - Now playing (Spotify, via AppleScript)
+/// Where the music comes from.
+enum Player: String, CaseIterable {
+    case spotify, apple, lastfm, listenbrainz
+
+    var name: String {
+        switch self {
+        case .spotify: "Spotify"
+        case .apple: "Apple Music"
+        case .lastfm: "Last.fm"
+        case .listenbrainz: "ListenBrainz"
+        }
+    }
+    /// The app on this Mac. The other two only say what you listen to, and can't be controlled.
+    var bundleID: String? {
+        switch self {
+        case .spotify: "com.spotify.client"
+        case .apple: "com.apple.Music"
+        default: nil
+        }
+    }
+    /// What AppleScript calls it.
+    var script: String { self == .apple ? "Music" : "Spotify" }
+    var announces: String { self == .apple ? "com.apple.Music.playerInfo" : "com.spotify.client.PlaybackStateChanged" }
+    var service: Service? { self == .lastfm ? .lastfm : self == .listenbrainz ? .listenbrainz : nil }
+}
+
+// MARK: - Now playing (Spotify and Apple Music, via AppleScript)
 
 /// Third-party apps can't read the system "Now Playing" info since macOS 15.4,
-/// so ask Spotify directly. The first query triggers macOS's Automation prompt.
+/// so ask the player directly. The first query triggers macOS's Automation prompt.
 @MainActor
 final class NowPlaying: ObservableObject {
-    static let bundleID = "com.spotify.client"
+    let player: Player
+    init(_ player: Player = .spotify) { self.player = player }
+    /// Play, pause and skip work.
+    var controls: Bool { player.bundleID != nil }
+    /// When it last started playing, to tell which of two players you use.
+    private(set) var started = Date.distantPast
 
     /// Spotify is open (it may still be paused or stopped).
     @Published var running = false
-    @Published var playing = false
+    @Published var playing = false { didSet { if playing, !oldValue { started = Date() } } }
+    /// An account that has to be connected first.
+    @Published var problem: Problem?
     @Published var title = ""
     @Published var artist = ""
     @Published var position: Double = 0
@@ -34,11 +67,12 @@ final class NowPlaying: ObservableObject {
     func start() {
         guard observer == nil, !Demo.isOn else { return }
         lastPoll = .distantPast
+        guard controls else { return }
         // Spotify announces every play, pause, skip and new track to the whole system,
         // whoever caused it (this widget, its own window, media keys, a phone via Connect).
         // Reacting to that is instant; the AppleScript poll is only a fallback.
         observer = DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
+            forName: Notification.Name(player.announces), object: nil, queue: .main
         ) { [weak self] note in
             let info = SpotifyState(note.userInfo ?? [:])
             MainActor.assumeIsolated { self?.handle(info) }
@@ -55,11 +89,12 @@ final class NowPlaying: ObservableObject {
         let state: String, name: String, artist: String, trackID: String
         let duration: Double, position: Double?
         init(_ u: [AnyHashable: Any]) {
+            // Apple Music calls the length "Total Time" and has no position.
             state = u["Player State"] as? String ?? ""
             name = u["Name"] as? String ?? ""
             artist = u["Artist"] as? String ?? ""
             trackID = u["Track ID"] as? String ?? ""
-            duration = (u["Duration"] as? NSNumber)?.doubleValue ?? 0
+            duration = ((u["Duration"] ?? u["Total Time"]) as? NSNumber)?.doubleValue ?? 0
             position = (u["Playback Position"] as? NSNumber)?.doubleValue
         }
     }
@@ -78,7 +113,7 @@ final class NowPlaying: ObservableObject {
         if s.duration > 0 { duration = s.duration / 1000 }   // milliseconds
         if let p = s.position { position = p }
         // A new track: the cover's address only comes from AppleScript, so ask now.
-        if !s.trackID.isEmpty, s.trackID != trackKey { poll() }
+        if player == .apple || (!s.trackID.isEmpty && s.trackID != trackKey) { poll() }
     }
 
     /// Called every second: advances the progress bar, and asks Spotify now and then as a
@@ -87,26 +122,27 @@ final class NowPlaying: ObservableObject {
     /// 2 minutes otherwise.
     func tick() {
         if playing { position = min(position + 1, duration > 0 ? duration : .infinity) }
-        if Date().timeIntervalSince(lastPoll) >= (playing ? 30 : 120) { poll() }
+        if Date().timeIntervalSince(lastPoll) >= (controls ? playing ? 30 : 120 : 15) { poll() }
     }
 
     func poll() {
         guard !Demo.isOn else { return }
         guard !busy else { pollAgain = true; return }
         lastPoll = Date()
-        // Never launch Spotify just to ask what's playing.
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty else {
+        guard let bundleID = player.bundleID else { listen(); return }
+        // Never launch the player just to ask what's playing.
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty else {
             running = false; playing = false; title = ""; artist = ""; artwork = nil; tint = nil; trackKey = ""; error = nil
             return
         }
         busy = true
         Task {
-            let out = await Self.osascript(Self.query)
+            let out = await Self.osascript(player == .apple ? Self.appleQuery : Self.query)
             busy = false
             defer { if pollAgain { pollAgain = false; poll() } }
             switch out {
             case .failure(let message):
-                error = message.contains("-1743") ? "Allow Automation for Spotify" : nil
+                error = message.contains("-1743") ? "Allow Automation for \(player.name)" : nil
             case .success(let text):
                 error = nil
                 apply(text.components(separatedBy: "\n"))
@@ -121,7 +157,7 @@ final class NowPlaying: ObservableObject {
         playing = f[0] == "playing"
         title = f[1]; artist = f[2]
         position = num(f[3])
-        duration = num(f[4]) / 1000   // Spotify reports milliseconds
+        duration = num(f[4]) / (player == .apple ? 1 : 1000)   // Spotify reports milliseconds
         if f[5] != trackKey {
             trackKey = f[5]
             artwork = nil
@@ -130,6 +166,7 @@ final class NowPlaying: ObservableObject {
     }
 
     private func loadArtwork(_ ref: String) {
+        if player == .apple { appleArtwork(); return }
         let key = trackKey
         guard let url = URL(string: ref), url.scheme == "https" else { return }
         Task {
@@ -138,6 +175,86 @@ final class NowPlaying: ObservableObject {
             artwork = image
             tint = Self.averageColor(image)
         }
+    }
+
+    /// Apple Music hands over the picture itself. A streamed song often has none there, so then
+    /// Apple's own catalogue is asked for it.
+    private func appleArtwork() {
+        let key = trackKey, what = title + " " + artist
+        Task {
+            var image: NSImage?
+            if case .success(let text) = await Self.osascript("tell application \"Music\" to if (count of artworks of current track) > 0 then return raw data of artwork 1 of current track") { image = Self.picture(text) }
+            if image == nil, key == trackKey, let found = try? await Web.json("https://itunes.apple.com/search", ["term": what, "entity": "song", "limit": "1"]),
+               let small = found["results"][0]["artworkUrl100"].string { image = await Web.image(small.replacingOccurrences(of: "100x100", with: "600x600")) }
+            guard key == trackKey, let image else { return }
+            artwork = image
+            tint = Self.averageColor(image)
+        }
+    }
+
+    /// AppleScript writes a picture as «data tdtaFFD8…».
+    nonisolated static func picture(_ text: String) -> NSImage? {
+        guard let from = text.range(of: "«data "), let to = text.range(of: "»") else { return nil }
+        let hex = text[from.upperBound..<to.lowerBound].dropFirst(4).utf8
+        func digit(_ c: UInt8) -> UInt8? { c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : nil }
+        var bytes = [UInt8](), high: UInt8?
+        bytes.reserveCapacity(hex.count / 2)
+        for c in hex {
+            guard let d = digit(c) else { return nil }
+            if let h = high { bytes.append(h << 4 | d); high = nil } else { high = d }
+        }
+        return bytes.isEmpty ? nil : NSImage(data: Data(bytes))
+    }
+
+    // MARK: Last.fm and ListenBrainz
+
+    /// What you listen to on any device, as the account was told.
+    private func listen() {
+        guard let service = player.service else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let song = try await Web.signedIn(service) { try await heard() }
+                problem = nil; error = nil
+                running = song != nil
+                playing = song?.now ?? false
+                title = song?.title ?? ""; artist = song?.artist ?? ""
+                let key = title + "|" + artist
+                guard key != trackKey else { return }
+                trackKey = key
+                artwork = nil; tint = nil
+                if let c = song?.cover, let image = await Web.image(c), key == trackKey { artwork = image; tint = Self.averageColor(image) }
+            } catch let p as Problem { problem = p
+            } catch { if title.isEmpty { self.error = "\(player.name) can't be reached right now" } }
+        }
+    }
+
+    private func heard() async throws -> (title: String, artist: String, now: Bool, cover: String?)? {
+        let user = try Accounts.shared.need(player == .lastfm ? .lastfm : .listenbrainz, "user")
+        if player == .lastfm {
+            let t = try await Web.json("https://ws.audioscrobbler.com/2.0/", ["method": "user.getrecenttracks", "user": user, "api_key": try Accounts.shared.need(.lastfm), "format": "json", "limit": "1"])["recenttracks"]["track"]
+            // One track comes on its own, and two when something is playing.
+            let s = t[0].exists ? t[0] : t
+            guard let title = s["name"].string else { return nil }
+            let cover = s["image"].list.last?["#text"].string.flatMap { $0.isEmpty ? nil : $0.replacingOccurrences(of: "/300x300/", with: "/600x600/") }
+            return (title, s["artist"]["#text"].string ?? "", s["@attr"]["nowplaying"].string == "true", cover)
+        }
+        let name = user.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? user
+        let base = "https://api.listenbrainz.org/1/user/\(name)/"
+        let playing = try await Web.json(base + "playing-now")["payload"]["listens"][0]["track_metadata"]
+        let s = playing.exists ? playing : try await Web.json(base + "listens", ["count": "1"])["payload"]["listens"][0]["track_metadata"]
+        guard let title = s["track_name"].string else { return nil }
+        let map = s["mbid_mapping"]
+        let cover = map["caa_release_mbid"].string.flatMap { id in map["caa_id"].string.map { "https://coverartarchive.org/release/\(id)/\($0)-500.jpg" } }
+        return (title, s["artist_name"].string ?? "", playing.exists, cover)
+    }
+
+    /// Opens the player, or your page there.
+    func open() {
+        if let id = player.bundleID { Apps.open(id); return }
+        let user = Accounts.shared.value(player == .lastfm ? .lastfm : .listenbrainz, "user").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        Apps.open(url: player == .lastfm ? "https://www.last.fm/user/\(user)" : "https://listenbrainz.org/user/\(user)")
     }
 
     /// Average colour of an image, brightened a little so dark covers still glow.
@@ -165,8 +282,9 @@ final class NowPlaying: ObservableObject {
 
     func send(_ command: String) {
         if command == "next track" || command == "previous track" { position = 0 }
+        guard controls else { return }
         Task {
-            _ = await Self.osascript("tell application \"Spotify\" to \(command)")
+            _ = await Self.osascript("tell application \"\(player.script)\" to \(command)")
             poll()
         }
     }
@@ -177,6 +295,16 @@ final class NowPlaying: ObservableObject {
       if player state is stopped then return "stopped"
       set t to current track
       return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & (duration of t as text) & linefeed & (id of t) & linefeed & (artwork url of t)
+    end tell
+    """
+
+    private static let appleQuery = """
+    tell application "Music"
+      if player state is stopped then return "stopped"
+      set t to current track
+      set s to "paused"
+      if player state is playing then set s to "playing"
+      return s & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & (duration of t as text) & linefeed & (persistent ID of t)
     end tell
     """
 

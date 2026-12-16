@@ -3,21 +3,28 @@ import SwiftUI
 
 // MARK: - TickTick tasks
 
-struct TasksTile: View {
-    @ObservedObject var tasks: TickTickTasks
+struct TasksTile<Store: TaskStore>: View {
+    @ObservedObject var tasks: Store
+    var from = TaskApp.ticktick
+    var problem: Problem?
     @Environment(\.sample) private var sample
     @Environment(\.unit) private var u
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14 * u) {
             HStack(alignment: .firstTextBaseline) {
-                TileTitle(text: "Tasks", help: "Open TickTick") { Apps.open("com.TickTick.task.mac") }
+                TileTitle(text: from.heading, help: "Open \(from.name)") { from.open() }
                 Spacer()
                 if tasks.loaded, !tasks.items.isEmpty {
                     Text("\(tasks.items.count) left").font(.system(size: 13 * u)).monospacedDigit().foregroundStyle(.quiet)
                 }
             }
-            if !Demo.isOn, !sample, !TickTickAuth.shared.hasToken {
+            if let p = problem {
+                TileNote(text: p.text, button: p.button ?? p.account.map { "Connect \($0.title)" }) {
+                    if let l = p.link { Apps.open(url: l) } else { SettingsWindowController.shared.show(tab: .accounts, service: p.account) }
+                }
+                Spacer()
+            } else if from == .ticktick, !Demo.isOn, !sample, !TickTickAuth.shared.hasToken {
                 TileNote(text: "Connect TickTick to see your tasks here.", button: "Connect TickTick", action: openAccounts)
                 Spacer()
             } else if !tasks.loaded {
@@ -25,13 +32,13 @@ struct TasksTile: View {
                 Spacer()
             } else {
                 if tasks.items.isEmpty {
-                    Text("Nothing left for today.").font(.system(size: 14 * u)).foregroundStyle(.quiet)
+                    Text(from.byDay ? "Nothing left for today." : "Nothing left.").font(.system(size: 14 * u)).foregroundStyle(.quiet)
                     Spacer()
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 2 * u) {
                             ForEach(tasks.items) { task in
-                                TaskRow(tasks: tasks, task: task).transition(.opacity.combined(with: .move(edge: .leading)))
+                                TaskRow(tasks: tasks, task: task, from: from).transition(.opacity.combined(with: .move(edge: .leading)))
                             }
                         }
                     }
@@ -46,7 +53,7 @@ struct TasksTile: View {
                     .transition(.opacity)
                 }
                 if let e = tasks.saveError { Text(e).font(.system(size: 13 * u)).foregroundStyle(.orange).transition(.opacity) }
-                AddTaskField(tasks: tasks)
+                if from.adds { AddTaskField(tasks: tasks) }
             }
         }
         .foregroundStyle(.white)
@@ -56,19 +63,25 @@ struct TasksTile: View {
 }
 
 /// One task: the circle completes it; on hover a trash icon deletes it (with Undo).
-private struct TaskRow: View {
-    @ObservedObject var tasks: TickTickTasks
+private struct TaskRow<Store: TaskStore>: View {
+    @ObservedObject var tasks: Store
     let task: TickTickTask
+    let from: TaskApp
     @State private var hover = false
     @Environment(\.unit) private var u
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         HStack(spacing: 11 * u) {
-            CheckCircle(color: taskColor(task.priority), help: "Complete") { tasks.complete(task) }
+            if from.completes {
+                CheckCircle(color: taskColor(task.priority), help: "Complete") { tasks.complete(task) }
+            } else {
+                Image(systemName: task.projectId == "pull" ? "arrow.triangle.pull" : "smallcircle.filled.circle").font(.system(size: 15 * u)).foregroundStyle(task.projectId == "pull" ? Palette.violet : Palette.green).frame(width: 24 * u)
+            }
             Text(task.title).font(.system(size: 15 * u)).lineLimit(1)
+                .contentShape(Rectangle()).onTapGesture { if let l = task.link { Apps.open(url: l) } }
             Spacer(minLength: 8 * u)
-            if hover {
+            if hover, from.deletes {
                 Button { tasks.delete(task) } label: {
                     Image(systemName: "trash").font(.system(size: 13 * u)).foregroundStyle(.quiet).frame(width: 24 * u, height: 24 * u).contentShape(Rectangle())
                 }
@@ -91,6 +104,7 @@ private struct TaskRow: View {
     private var when: String? {
         guard let due = task.due else { return nil }
         if task.overdue { return due.formatted(.dateTime.day().month(.abbreviated)) }
+        guard Calendar.current.isDateInToday(due) else { return due.formatted(.dateTime.weekday(.abbreviated).day()) }
         return task.allDay ? "Today" : due.formatted(date: .omitted, time: .shortened)
     }
 }
@@ -127,8 +141,8 @@ private struct CheckCircle: View {
 
 /// Adds an undated task to the Inbox, with flags for TickTick's high, medium and low
 /// importance. Return adds and keeps the field for the next one; Esc leaves it.
-private struct AddTaskField: View {
-    @ObservedObject var tasks: TickTickTasks
+private struct AddTaskField<Store: TaskStore>: View {
+    @ObservedObject var tasks: Store
     @State private var text = ""
     /// TickTick's 5 high, 3 medium, 1 low, or 0 none.
     @State private var priority = 0

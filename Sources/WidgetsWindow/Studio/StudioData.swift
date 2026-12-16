@@ -221,7 +221,7 @@ enum StudioActions {
         switch t.kind {
         case "app": Apps.open(text)
         case "url":
-            if text.hasPrefix("/") || text.hasPrefix("~") { Board.shared.close(); NSWorkspace.shared.open(URL(fileURLWithPath: (text as NSString).expandingTildeInPath)) } else { Apps.open(url: text.contains(":") ? text : "https://" + text) }
+            if text.hasPrefix("/") || text.hasPrefix("~") { Board.shared.close(); NSWorkspace.shared.open(URL(fileURLWithPath: (text as NSString).expandingTildeInPath)) } else { Apps.open(url: text.contains(":") ? text : "https://" + text, yours: true) }
         case "shortcut", "command": Task { _ = await CommandRunner.run(t.kind == "command" ? "shell" : "shortcut", text); CommandRunner.all[design.id]?.reload() }
         case "set":
             let p = t.value.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }

@@ -40,17 +40,7 @@ extension Demo {
 
         fill(cards.weather)
 
-        // Now Playing: an invented track with generated artwork.
-        let np = cards.nowPlaying
-        np.running = true
-        np.playing = true
-        np.title = "Low Tide"
-        np.artist = "The Quiet Coast"
-        np.duration = 214
-        np.position = 83
-        np.artwork = artwork()
-        np.tint = Color(red: 0.95, green: 0.55, blue: 0.35)
-        np.error = nil
+        fill(cards.nowPlaying)
 
         // Habits: five habits, mostly kept over the past year.
         let habits: [Habits.Habit] = [
@@ -83,6 +73,8 @@ extension Demo {
         ])
 
         cards.polar.day = polarDay(today: today, dayFormat: dayFormat, &rng)
+        cards.polar.past = HealthFeed.sampleWorkouts()
+        cards.polar.nights = HealthFeed.sampleNights()
 
         cards.claude.session = ClaudeLimit(percent: 42, resets: Date().addingTimeInterval(2 * 3600 + 10 * 60 + 30))
         cards.claude.week = ClaudeLimit(percent: 63, resets: calendar.date(byAdding: .day, value: 3, to: Date()))
@@ -126,6 +118,27 @@ extension Demo {
             "com.apple.Terminal": 18 * 60,
             "com.apple.finder": 7 * 60,
         ]
+    }
+
+    /// An invented track with generated artwork.
+    @MainActor
+    static func fill(_ np: NowPlaying) {
+        np.running = true
+        np.playing = true
+        np.title = "Low Tide"
+        np.artist = "The Quiet Coast"
+        np.duration = np.controls ? 214 : 0
+        np.position = np.controls ? 83 : 0
+        np.artwork = artwork()
+        np.tint = Color(red: 0.95, green: 0.55, blue: 0.35)
+        np.error = nil
+    }
+
+    @MainActor static func healthDay() -> PolarDay {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        var rng = SeededRandom(seed: 7)
+        return polarDay(today: Calendar.current.startOfDay(for: Date()), dayFormat: f, &rng)
     }
 
     /// A good night, a morning run and a desk day, in the same form as Polar sends it.

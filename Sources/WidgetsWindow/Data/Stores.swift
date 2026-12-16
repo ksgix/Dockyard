@@ -35,8 +35,25 @@ final class Stores {
     let mac: MacStats
     let agenda: Agenda
 
-    private(set) lazy var musicSource = Hook(open: { [nowPlaying] in nowPlaying.start() }, second: { [nowPlaying] in nowPlaying.tick() },
-                                             reload: { [nowPlaying] in nowPlaying.poll() }, close: { [nowPlaying] in nowPlaying.stop() })
+    private var players: [Player: NowPlaying] = [:]
+    private var ears: [Player: Hook] = [:]
+    func player(_ p: Player) -> NowPlaying {
+        if p == .spotify { return nowPlaying }
+        if let n = players[p] { return n }
+        let n = NowPlaying(p)
+        if feeds.sample { Demo.fill(n) }
+        players[p] = n
+        return n
+    }
+    func source(_ p: Player) -> Hook {
+        if let h = ears[p] { return h }
+        let n = player(p), h = Hook(open: { n.start() }, second: { n.tick() }, reload: { n.poll() }, close: { n.stop() })
+        ears[p] = h
+        return h
+    }
+    var musicSource: Hook { source(.spotify) }
+    /// A widget's choice of player. "auto" follows both apps on this Mac.
+    static func players(_ choice: String) -> [Player] { Player(rawValue: choice).map { [$0] } ?? [.spotify, .apple] }
     private var cities: [String: Weather] = [:]
     /// The weather in a widget's own city, or in the one from Settings.
     func weather(in city: String) -> Weather {
@@ -117,7 +134,9 @@ enum Apps {
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
-    @MainActor static func open(url: String) {
+    /// Addresses come from feeds too, so only web pages and System Settings open, unless it's one you wrote.
+    @MainActor static func open(url: String, yours: Bool = false) {
+        guard yours || ["http", "https", "x-apple.systempreferences"].contains(URL(string: url)?.scheme?.lowercased()) else { return }
         Board.shared.close()
         Links.open(url)
     }

@@ -109,7 +109,7 @@ struct WidgetSpec: Identifiable {
 
 @MainActor
 enum Catalog {
-    static let all: [WidgetSpec] = classic + timeWidgets + macWidgets + webWidgets
+    static let all: [WidgetSpec] = classic + timeWidgets + macWidgets + webWidgets + musicWidgets + healthWidgets + accountWidgets
     private static let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
     static func spec(_ kind: String) -> WidgetSpec? {
@@ -126,6 +126,17 @@ enum Catalog {
                           sources: { c in StudioData.sources(d.names, c.stores) + (d.commands.isEmpty ? [] : [CommandRunner.of(d)]) }) { StudioTile(id: d.id, context: $0) }
     }
 
+    static let player = WidgetOption.choice("from", "Player", [("auto", "Spotify or Apple Music, whichever plays")] + Player.allCases.map { ($0.rawValue, $0.name) },
+                                            note: "Last.fm and ListenBrainz show what you play in Tidal, Deezer, YouTube Music and others.")
+    static let playerAccount: @MainActor (Options) -> [Service] = { Player(rawValue: $0["from"])?.service.map { [$0] } ?? [] }
+    static let ears: @MainActor (WidgetContext) -> [Source] = { c in Stores.players(c.options["from"]).map { c.stores.source($0) } }
+
+    static func healthApp(_ apps: [HealthApp] = HealthApp.allCases) -> WidgetOption {
+        .choice("from", "From", apps.map { ($0.rawValue, $0.title) }, note: "Garmin, Suunto, COROS and Wahoo come through Intervals.icu, which is free.")
+    }
+    static let healthAccount: @MainActor (Options) -> [Service] = { Service(rawValue: $0["from"]).map { [$0] } ?? [] }
+    static let healthSource: @MainActor (WidgetContext) -> [Source] = { c in HealthApp(c.options) == .polar ? [c.stores.polarSource] : [c.feeds.get(HealthFeed.self, c.options["from"])] }
+
     /// The widgets from version 1.0.
     static let classic: [WidgetSpec] = [
         WidgetSpec("weather", "Weather", "cloud.sun.fill", .weather, "The sky outside, and the days ahead", size: (5, 4), least: (4, 3), most: (9, 7), shape: .sky,
@@ -133,11 +144,21 @@ enum Catalog {
                    sources: { [$0.stores.weather(in: $0.options["city"])] }) { WeatherTile(w: $0.stores.weather(in: $0.options["city"])) },
         WidgetSpec("clock", "Clock", "clock.fill", .time, "Hands that sweep, and the date", size: (3, 3), least: (2, 2), most: (6, 6), shape: .circle) { _ in ClockTile() },
         WidgetSpec("music", "Music", "music.note", .music, "What's playing, with a cover that moves to the bass", size: (4, 3), least: (3, 2), most: (8, 6), shape: .cover,
-                   sources: { [$0.stores.musicSource] }) { MusicTile(np: $0.stores.nowPlaying) },
+                   keywords: "spotify apple music last.fm listenbrainz tidal deezer", options: [player], services: playerAccount, sources: ears) { c in
+            PlayerPick(players: Stores.players(c.options["from"]).map(c.stores.player)) { MusicTile(np: $0) }
+        },
         WidgetSpec("health", "Health", "heart.fill", .health, "Last night's sleep, heart rate, workouts and steps", size: (2, 8), least: (2, 8), most: (4, 12),
-                   services: { _ in [.polar] }, sources: { [$0.stores.polarSource] }) { PolarTile(polar: $0.stores.polar) },
+                   keywords: "polar strava garmin oura whoop apple health suunto coros wahoo fitness", options: [healthApp()],
+                   services: healthAccount, sources: healthSource) { c in
+            if let app = HealthApp(c.options), app != .polar { HealthTile(feed: c.feeds.get(HealthFeed.self, app.rawValue)) } else { PolarTile(polar: c.stores.polar) }
+        },
         WidgetSpec("tasks", "Tasks", "checklist", .tasks, "Today's tasks: tick them off or add one", size: (4, 5), least: (3, 3), most: (7, 12), scales: false,
-                   services: { _ in [.ticktick] }, sources: { [$0.stores.tasksSource] }) { TasksTile(tasks: $0.stores.tasks) },
+                   keywords: "ticktick todoist linear asana clickup github issues reminders to do",
+                   options: [.choice("from", "From", TaskApp.allCases.map { ($0.rawValue, $0.name) })],
+                   services: { TaskApp($0)?.service.map { [$0] } ?? [] },
+                   sources: { TaskApp($0.options) == .ticktick ? [$0.stores.tasksSource] : [$0.feeds.get(TaskFeed.self, $0.options["from"])] }) { c in
+            if let app = TaskApp(c.options), app != .ticktick { OtherTasks(feed: c.feeds.get(TaskFeed.self, app.rawValue), from: app) } else { TasksTile(tasks: c.stores.tasks) }
+        },
         WidgetSpec("reminders", "Reminders", "list.bullet.rectangle.portrait.fill", .tasks, "Apple Reminders on a paper page you can turn", size: (3, 3), least: (2, 2), most: (6, 6), shape: .page,
                    sources: { [$0.stores.remindersSource] }) { RemindersTile(r: $0.stores.reminders) },
         WidgetSpec("habits", "Habits", "square.grid.3x3.fill", .tasks, "TickTick habits as a graph of your year", size: (5, 2), least: (4, 2), most: (10, 4),
