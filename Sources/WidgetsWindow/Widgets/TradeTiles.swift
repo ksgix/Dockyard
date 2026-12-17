@@ -6,8 +6,12 @@ extension Catalog {
     static let tradeWidgets: [WidgetSpec] = [
         .fed("portfolio", "Portfolio", "chart.pie.fill", .money, "What your account is worth, and what's in it. It only reads", size: (4, 4), least: (3, 2), most: (7, 9),
              keywords: "trading broker trading212 interactive brokers ibkr capital.com cfd forex alpaca coinbase kraken binance bybit stocks etf crypto shares",
-             options: [.choice("from", "Account", Broker.allCases.map { ($0.rawValue, $0.service.title) }), .toggle("hide", "Hide the amounts")],
-             services: { [Broker(rawValue: $0["from"])?.service ?? .trading212] }, PortfolioFeed.self, key: { $0["from"] }) { f, c in PortfolioTile(feed: f, hide: c.options.on("hide")) },
+             options: [.choice("from", "Account", Broker.allCases.map { ($0.rawValue, $0.service.title) }),
+                       .choice("side", "Which one", [("live", "Live"), ("demo", "Demo")], note: "Also on the widget: click Live or Demo.").only("from", Broker.capital.rawValue),
+                       .toggle("hide", "Hide the amounts")],
+             services: { [Broker(rawValue: $0["from"])?.service ?? .trading212] }, PortfolioFeed.self, key: Self.portfolioKey) { f, c in
+                 PortfolioTile(feed: f, hide: c.options.on("hide"), side: f.broker == .capital ? c.options["side"] : nil) { c.change("side", $0) }
+             },
         .fed("candles", "Candles", "chart.bar.xaxis", .money, "A live candle chart of any coin", size: (5, 3), least: (3, 2), most: (12, 8), keywords: "trading candlestick chart bitcoin ethereum crypto price live",
              options: [.text("coin", "Coin", "BTC", usual: "BTC"), .choice("money", "Priced in", ["USD", "EUR", "GBP"].map { ($0, $0) }), .choice("step", "Each candle", [("60", "1 minute"), ("300", "5 minutes"), ("900", "15 minutes"), ("3600", "1 hour"), ("21600", "6 hours"), ("86400", "1 day")], usual: "3600")],
              CandleFeed.self, key: { $0["coin"].uppercased().trimmingCharacters(in: .whitespaces) + "-" + $0["money"] + "|" + $0["step"] }) { f, _ in CandleTile(feed: f) },
@@ -16,6 +20,9 @@ extension Catalog {
         .fed("mood", "Fear and greed", "gauge.with.needle.fill", .money, "How the crypto market feels, and the month before", size: (3, 3), least: (2, 2), most: (6, 6), keywords: "crypto bitcoin index sentiment trading",
              MoodFeed.self) { f, _ in MoodTile(feed: f) },
     ]
+
+    /// One feed for each account: Capital.com's live and demo accounts are read apart.
+    static func portfolioKey(_ o: Options) -> String { o["from"] + (o["from"] == Broker.capital.rawValue && o["side"] == "demo" ? "|demo" : "") }
 }
 
 // MARK: - Portfolio
@@ -23,12 +30,18 @@ extension Catalog {
 private struct PortfolioTile: View {
     let feed: PortfolioFeed
     let hide: Bool
+    /// "live" or "demo", for an account that has both.
+    var side: String?
+    var pick: (String) -> Void = { _ in }
     @Environment(\.unit) private var u
     var body: some View {
         Fed(feed: feed) { f in
             let a = f.account, up = (a.change ?? 0) >= 0, c = up ? Palette.green : Palette.red
             VStack(alignment: .leading, spacing: 0) {
-                Heading(text: f.broker.service.title, side: a.date?.formatted(.dateTime.day().month()) ?? "", help: "Open \(f.broker.service.title)") { Apps.open(url: f.broker.page) }
+                HStack(alignment: .center, spacing: 8 * u) {
+                    Heading(text: f.broker.service.title, side: a.date?.formatted(.dateTime.day().month()) ?? "", help: "Open \(f.broker.service.title)") { Apps.open(url: f.broker.page) }
+                    if let side { Sides(side: side, pick: pick) }
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 9 * u) {
                     if !hide { Text(a.total.price(a.money)).font(.numeral(46 * u)).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: a.total)).animation(.snappy, value: a.total) }
                     if let p = a.percent { Text(p.signedPercent).font(hide ? .numeral(46 * u) : .system(size: 15 * u, weight: .semibold)).monospacedDigit().foregroundStyle(c) }
@@ -54,6 +67,36 @@ private struct PortfolioTile: View {
             }
         }
         .card()
+    }
+
+    /// Live or demo. Demo is orange, so it's never taken for real money.
+    private struct Sides: View {
+        let side: String, pick: (String) -> Void
+        @Environment(\.unit) private var u
+        @Environment(\.sample) private var sample
+        @Namespace private var room
+        @State private var hover: String?
+        var body: some View {
+            HStack(spacing: 0) {
+                ForEach([("live", "Live"), ("demo", "Demo")], id: \.0) { v, t in
+                    let on = side == v
+                    Text(t).font(.system(size: 11.5 * u, weight: .semibold))
+                        .foregroundStyle(.white.opacity(on ? 1 : hover == v ? 0.8 : 0.5))
+                        .padding(.horizontal, 9 * u).padding(.vertical, 4 * u)
+                        .background {
+                            if on { Capsule().fill(v == "demo" ? Palette.orange.opacity(0.6) : .white.opacity(0.2)).matchedGeometryEffect(id: "on", in: room) }
+                        }
+                        .contentShape(Capsule())
+                        .onHover { hover = $0 ? v : (hover == v ? nil : hover) }
+                        .onTapGesture { if !sample, !on { withAnimation(.snappy(duration: 0.3)) { pick(v) } } }
+                }
+            }
+            .padding(2 * u).background(.white.opacity(0.08), in: Capsule())
+            .fixedSize()
+            .help("Show the live or the demo account")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Account").accessibilityValue(side == "demo" ? "Demo" : "Live")
+            .accessibilityAddTraits(.isButton).accessibilityAction { if !sample { pick(side == "demo" ? "live" : "demo") } }
+        }
     }
 
     /// How the account is split, as one bar.

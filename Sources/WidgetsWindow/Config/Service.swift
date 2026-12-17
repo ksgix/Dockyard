@@ -181,7 +181,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: [Field(id: "key", title: "API key"), Field(id: "token", title: "API secret")]
         case .alpaca: [Field(id: "key", title: "Key ID", prompt: "AK… or PK…"), Field(id: "token", title: "Secret key")]
         case .ibkr: [Field(id: "query", title: "Flex query ID", secret: false), Field(id: "token", title: "Flex token")]
-        case .capital: [Field(id: "login", title: "Email", secret: false), Field(id: "key", title: "API key"), Field(id: "token", title: "The key's custom password"), Field(id: "kind", title: "Live or demo", prompt: "live", secret: false, usual: "live")]
+        case .capital: [Field(id: "login", title: "Email", secret: false), Field(id: "key", title: "API key"), Field(id: "token", title: "The key's custom password")]
         case .coinbase: [Field(id: "key", title: "Key name", prompt: "organizations/…/apiKeys/…"), Field(id: "token", title: "Private key")]
         case .kraken: [Field(id: "key", title: "API key"), Field(id: "token", title: "Private key")]
         case .binance: [Field(id: "key", title: "API key"), Field(id: "token", title: "Secret key")]
@@ -225,7 +225,7 @@ enum Service: String, CaseIterable, Identifiable, Codable {
         case .trading212: "In Trading 212, open Settings → API and generate a key that may only read account data and the portfolio. Widgets Window never places an order."
         case .alpaca: "Create API keys on Alpaca's dashboard. Keys that start with PK belong to the paper account. Widgets Window only reads."
         case .ibkr: "In the Client Portal, open Performance & Reports → Flex Queries. Create an Activity query in XML with Open Positions and Net Asset Value in Base, then switch on the Flex Web Service for a token. These reports can't trade."
-        case .capital: "In Capital.com, switch on two-factor sign-in, then open Settings → API integrations and generate a key. Fill in the custom password you give that key, not the one you sign in with. Capital.com has no read-only keys, so whoever has this one could also trade with it. Widgets Window only reads, and keeps the key in your Keychain. You can pause the key in Capital.com at any time."
+        case .capital: "In Capital.com, switch on two-factor sign-in, then open Settings → API integrations and generate a key. Fill in the custom password you give that key, not the one you sign in with. Capital.com has no read-only keys, so whoever has this one could also trade with it. Widgets Window only reads, and keeps the key in your Keychain. You can pause the key in Capital.com at any time. The same key reads your demo account: switch between Live and Demo on the portfolio widget."
         case .coinbase: "Create a Secret API key with only the View permission, and paste both parts."
         case .kraken: "Create an API key with only the Query Funds permission."
         case .binance: "Create an HMAC API key and leave only Enable Reading switched on."

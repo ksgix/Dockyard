@@ -108,6 +108,9 @@ enum ReaderChecks {
         ok("capital.com's balance", ca1.total == 110 && ca1.money == "EUR" && ca1.cash == 80 && ca1.percent == 10)
         ok("capital.com's trades", ca1.holdings.map(\.id) == ["b", "a"] && ca1.holdings.map(\.value) == [20, 5] && ca1.holdings.map(\.change) == [25, -10] && ca1.holdings.map(\.about) == ["Short, Apple", "Long 20×, Natural Gas"])
         ok("capital.com without an account", Broker.capital(Broker.capital(json("{}"), ""), json("{}"), JSON(nil)).holdings.isEmpty)
+        let po = Catalog.tradeWidgets.first { $0.id == "portfolio" }?.options ?? [], pk = { (o: [String: String]) in Catalog.portfolioKey(Options(o, po)) }
+        ok("capital.com's live and demo are read apart", pk(["from": "capital"]) == "capital" && pk(["from": "capital", "side": "demo"]) == "capital|demo" && pk(["from": "capital", "side": "live"]) == "capital")
+        ok("only capital.com has a demo switch", pk(["from": "alpaca", "side": "demo"]) == "alpaca" && po.first { $0.id == "side" }?.when?.values == ["capital"])
         let al = Broker.alpaca(json(#"{"equity":"1010","last_equity":"1000","cash":"10","currency":"USD"}"#), json(#"[{"symbol":"SPY","market_value":"1000","change_today":"0.01"}]"#), json(#"{"equity":[0,990,1000]}"#))
         ok("alpaca", al.change == 10 && al.percent == 1 && al.holdings.first?.change == 1 && al.past == [990, 1000])
         let cb = Broker.coinbase(json(#"{"breakdown":{"portfolio_balances":{"total_balance":{"value":"300","currency":"USD"},"total_cash_equivalent_balance":{"value":"100"}},"spot_positions":[{"asset":"BTC","total_balance_fiat":200,"is_cash":false,"cost_basis":{"value":"160"}},{"asset":"USD","total_balance_fiat":100,"is_cash":true}]}}"#))

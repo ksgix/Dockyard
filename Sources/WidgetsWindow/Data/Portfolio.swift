@@ -46,7 +46,9 @@ struct Account: Equatable {
 
 final class PortfolioFeed: Feed {
     @Published private(set) var account = Account()
-    var broker: Broker { Broker(rawValue: key) ?? .trading212 }
+    /// `capital|demo` reads Capital.com's demo account with the same key.
+    var broker: Broker { Broker(rawValue: key.components(separatedBy: "|")[0]) ?? .trading212 }
+    var demo: Bool { key.hasSuffix("|demo") }
     /// Interactive Brokers makes one report a day.
     override var every: Double { broker == .ibkr ? 4 * 3600 : 60 }
 
@@ -60,7 +62,7 @@ final class PortfolioFeed: Feed {
     private var pass: (headers: [String: String], id: String)?
 
     private func capital() async throws -> Account {
-        let s = Service.capital, all = Accounts.shared, demo = (try? all.need(s, "kind"))?.lowercased().hasPrefix("demo") == true
+        let s = Service.capital, all = Accounts.shared
         let base = "https://\(demo ? "demo-" : "")api-capital.backend-capital.com/api/v1/"
         func read(_ p: (headers: [String: String], id: String)) async throws -> Account {
             let a = Broker.capital(try await Web.json(base + "accounts", headers: p.headers), p.id), trades = try await Web.json(base + "positions", headers: p.headers)
@@ -153,6 +155,11 @@ final class PortfolioFeed: Feed {
     }
 
     override func fill() {
+        if broker == .capital, demo {
+            let trades = [("BTCUSD", "Long 2×, Bitcoin", 4200.0, 12.6), ("TSLA", "Short 5×, Tesla", 2600, -8.3), ("OIL_CRUDE", "Long 10×, US Crude Oil", 1500, 4.1)]
+            account = Account(total: 103_480, cash: 95_180, change: 3480, span: "in open trades", holdings: trades.map { Holding(id: $0.0, name: $0.0, about: $0.1, value: $0.2, change: $0.3) })
+            return
+        }
         if broker == .capital {
             let trades = [("GOLD", "Long 20×, Gold", 640.0, 18.2), ("US500", "Short 20×, US 500", 410, -6.4), ("NATURALGAS", "Long 10×, Natural Gas", 275, 9.1), ("EURUSD", "Long 30×, EUR/USD", 180, 3.7)]
             account = Account(total: 4820, cash: 3315, change: 121.9, span: "in open trades", holdings: trades.map { Holding(id: $0.0, name: $0.0, about: $0.1, value: $0.2, change: $0.3) })

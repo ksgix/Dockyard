@@ -91,7 +91,7 @@ Accounts are set up in Settings → Accounts. Each one says where to get what it
 
 ### Portfolio
 
-The portfolio widget shows what your account is worth, how it moved and what you hold. It only reads: there is no code in Widgets Window that places an order or moves money. Create a key that can only read, and leave trading and withdrawals off. **Capital.com** has no read-only keys, so its key could also trade if someone else got it; you can pause it in Capital.com. For its open trades the widget shows the margin, not the full size. An option hides the amounts and leaves the percentages. The money widgets show numbers, not advice.
+The portfolio widget shows what your account is worth, how it moved and what you hold. It only reads: there is no code in Widgets Window that places an order or moves money. Create a key that can only read, and leave trading and withdrawals off. **Capital.com** has no read-only keys, so its key could also trade if someone else got it; you can pause it in Capital.com. For its open trades the widget shows the margin, not the full size, and a switch on the widget shows the live or the demo account, with the same key. An option hides the amounts and leaves the percentages. The money widgets show numbers, not advice.
 
 ## The studio
 
