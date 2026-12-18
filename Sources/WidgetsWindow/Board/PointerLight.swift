@@ -32,6 +32,7 @@ struct PointerLight: ViewModifier {
     @State private var over = false
     @State private var raised = false
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
     @Environment(\.accessibilityReduceMotion) private var calm
 
     func body(content: Content) -> some View {
@@ -94,10 +95,10 @@ struct PointerLight: ViewModifier {
     private var outline: AnyShape {
         switch shape {
         case .circle: AnyShape(Circle())
-        case .sky: AnyShape(RoundedRectangle(cornerRadius: 34 * u, style: .continuous))
-        case .cover: AnyShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))
-        case .page: AnyShape(RoundedRectangle(cornerRadius: 10 * u, style: .continuous))
-        case .card: AnyShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+        case .sky: AnyShape(RoundedRectangle(cornerRadius: 34 * edge, style: .continuous))
+        case .cover: AnyShape(RoundedRectangle(cornerRadius: 14 * edge, style: .continuous))
+        case .page: AnyShape(RoundedRectangle(cornerRadius: 10 * edge, style: .continuous))
+        case .card: AnyShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous))
         }
     }
 }

@@ -50,6 +50,7 @@ enum Zones {
 private struct WorldClockTile: View {
     let names: [String]
     @Environment(\.unit) private var u
+    @Environment(\.picture) private var p
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
@@ -72,11 +73,11 @@ private struct WorldClockTile: View {
                 Circle().fill(LinearGradient(colors: day ? [Color(red: 0.45, green: 0.72, blue: 0.98), Color(red: 0.75, green: 0.89, blue: 1)] : [Color(red: 0.07, green: 0.09, blue: 0.22), Color(red: 0.2, green: 0.23, blue: 0.46)],
                                              startPoint: .top, endPoint: .bottom))
                 ForEach(0..<12, id: \.self) { i in
-                    Capsule().fill((day ? Color.black : .white).opacity(i % 3 == 0 ? 0.6 : 0.25)).frame(width: 1.5 * u, height: 4 * u).offset(y: -33 * u).rotationEffect(.degrees(Double(i) * 30))
+                    Capsule().fill((day ? Color.black : .white).opacity(i % 3 == 0 ? 0.6 : 0.25)).frame(width: 1.5 * p, height: 4 * p).offset(y: -33 * p).rotationEffect(.degrees(Double(i) * 30))
                 }
                 if let zone { Hands(zone: zone, color: day ? NSColor(white: 0.1, alpha: 1) : .white, accent: NSColor(Palette.orange), width: 1.1) }
             }
-            .frame(width: 76 * u, height: 76 * u)
+            .frame(width: 76 * p, height: 76 * p)
             Text(name).font(.system(size: 13 * u, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             if let zone {
                 Text(Self.time(now, zone)).font(.system(size: 12 * u)).monospacedDigit().foregroundStyle(.quiet).lineLimit(1)
@@ -466,6 +467,7 @@ private struct MonthTile: View {
 private struct MoonTile: View {
     let south: Bool
     @Environment(\.unit) private var u
+    @Environment(\.picture) private var p
     @Environment(\.sample) private var sample
 
     var body: some View {
@@ -475,7 +477,7 @@ private struct MoonTile: View {
                 Particles(style: "stars", color: .white, speed: 0.5, size: 0.8)
                 DrawnIn(time: 1.6) { t in MoonFace(phase: phase * t) }
                     .rotationEffect(.degrees(south ? 180 : 0))
-                    .frame(width: 108 * u, height: 108 * u).shadow(color: .white.opacity(0.25 + 0.3 * Astro.moonLight(now)), radius: 18 * u)
+                    .frame(width: 108 * p, height: 108 * p).shadow(color: .white.opacity(0.25 + 0.3 * Astro.moonLight(now)), radius: 18 * u)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).offset(y: -18 * u)
                 VStack(alignment: .leading, spacing: 1 * u) {
                     Text(Astro.moonName(now)).font(.system(size: 14 * u, weight: .semibold))

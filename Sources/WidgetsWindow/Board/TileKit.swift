@@ -2,6 +2,9 @@
 import SwiftUI
 
 private struct UnitKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+private struct EdgeKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+private struct PictureKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+private struct LettersKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
 
 extension EnvironmentValues {
     /// One design point at this screen's size. Sizes are multiplied by it, rather than
@@ -9,6 +12,21 @@ extension EnvironmentValues {
     var unit: CGFloat {
         get { self[UnitKey.self] }
         set { self[UnitKey.self] = newValue }
+    }
+    /// The same for a widget's rounded corners, which match its neighbours' whatever its text size.
+    var edge: CGFloat {
+        get { self[EdgeKey.self] ?? unit }
+        set { self[EdgeKey.self] = newValue }
+    }
+    /// The same for pictures that fill their place already, which don't grow with the text.
+    var picture: CGFloat {
+        get { min(unit, self[PictureKey.self] ?? unit) }
+        set { self[PictureKey.self] = newValue }
+    }
+    /// How much larger to write in a design from the studio, where everything else has its place.
+    var letters: CGFloat {
+        get { self[LettersKey.self] }
+        set { self[LettersKey.self] = newValue }
     }
 }
 
@@ -32,6 +50,7 @@ struct BoardTile: View {
 
     var body: some View {
         if let spec = item.spec {
+            let size = TileSize(spec, w: item.at.w, h: item.at.h, text: item.options["textsize"])
             spec.view(WidgetContext(id: item.id, options: Options(item.options, spec.options), at: item.at, stores: stores,
                                     change: { ConfigStore.shared.change(item.id, $0, to: $1) }))
                 // A click on a widget isn't a click on empty space.
@@ -40,7 +59,11 @@ struct BoardTile: View {
                 .modifier(PointerLight(shape: spec.shape, off: still))
                 .environment(\.look, TileLook(Options(item.options, [])))
                 .environment(\.sample, stores.feeds.sample && !Demo.isOn)
-                .environment(\.unit, u * fit(spec))
+                .environment(\.unit, u * size.unit)
+                .environment(\.edge, u * size.edge)
+                .environment(\.picture, u * size.picture)
+                .environment(\.letters, size.letters)
+                .environment(\.minimumScaleFactor, size.give)
         } else {
             VStack(spacing: 6 * u) {
                 Image(systemName: "questionmark.square.dashed").font(.system(size: 22 * u))
@@ -50,11 +73,27 @@ struct BoardTile: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).glass()
         }
     }
+}
 
-    /// How much larger it is than it was designed to be.
-    private func fit(_ spec: WidgetSpec) -> CGFloat {
-        guard spec.scales else { return 1 }
-        return min(BoardLayout.length(item.at.w) / BoardLayout.length(spec.size.w), BoardLayout.length(item.at.h) / BoardLayout.length(spec.size.h))
+/// How large to draw a widget in its box.
+struct TileSize: Equatable {
+    static let texts = 70.0...140.0
+    let unit: CGFloat, edge: CGFloat, picture: CGFloat, letters: CGFloat
+    /// How far a text that doesn't fit may shrink, where it was made larger than its box asks for.
+    let give: CGFloat
+
+    init(_ spec: WidgetSpec, w: Int, h: Int, text: String?) {
+        // How much larger the box is than the widget was designed for.
+        let box = spec.scales ? min(BoardLayout.length(w) / BoardLayout.length(spec.size.w), BoardLayout.length(h) / BoardLayout.length(spec.size.h)) : 1
+        // In a smaller box the text shrinks less than the box, so it can still be read.
+        let read = max(box, min(1, spec.readable))
+        let chosen = text.flatMap(Double.init).map { CGFloat(min(Self.texts.upperBound, max(Self.texts.lowerBound, $0)) / 100) } ?? 1
+        let drawn = spec.group == .studio
+        unit = drawn ? box : read * chosen
+        letters = drawn ? read / box * chosen : 1
+        picture = drawn ? box : read
+        edge = max(1, box)
+        give = max(0.6, min(1, box / (read * chosen)))
     }
 }
 

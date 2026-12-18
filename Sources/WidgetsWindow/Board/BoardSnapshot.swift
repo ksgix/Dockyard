@@ -22,10 +22,25 @@ enum BoardSnapshot {
                 if !add() { if sheet == want { break }; sheet += 1; items = []; _ = add() }
             }
         }
-        // `--set chess.user=someone`, any number of times: an option for the widgets in the picture.
+        // `--show places:clock@5.0.3.3,music@8.0.4.3`: these widgets in these places (x, y, width, height). One without a place goes where there's room.
+        if let i = CommandLine.arguments.firstIndex(of: "--show"), CommandLine.arguments.indices.contains(i + 1), CommandLine.arguments[i + 1].hasPrefix("places:") {
+            items = []
+            for (n, one) in CommandLine.arguments[i + 1].dropFirst(7).components(separatedBy: ",").enumerated() {
+                let p = one.components(separatedBy: "@"), at = p.count > 1 ? p[1].components(separatedBy: ".").compactMap(Int.init) : []
+                guard let s = Catalog.spec(p[0]), let r = at.count == 4 ? GridRect(x: at[0], y: at[1], w: at[2], h: at[3]) : BoardGrid.room(w: s.size.w, h: s.size.h, in: items) else { continue }
+                items.append(BoardItem(id: "\(p[0])\(n)", kind: p[0], at: r))
+            }
+        }
+        // `--set chess.user=someone`, any number of times: an option for the widgets in the picture. `*` is all of them.
         for (i, a) in CommandLine.arguments.enumerated() where a == "--set" && CommandLine.arguments.indices.contains(i + 1) {
             let p = CommandLine.arguments[i + 1].split(separator: "=", maxSplits: 1).map(String.init), k = p[0].components(separatedBy: ".")
-            if p.count == 2, k.count == 2, let n = items.firstIndex(where: { $0.kind == k[0] }) { items[n].options[k[1]] = p[1] }
+            if p.count == 2, k.count == 2 { for n in items.indices where k[0] == "*" || items[n].kind == k[0] { items[n].options[k[1]] = p[1] } }
+        }
+        // `--nice 1`: in the nicest layout, 2 in the next one.
+        if let i = CommandLine.arguments.firstIndex(of: "--nice") {
+            let n = CommandLine.arguments.indices.contains(i + 1) ? Int(CommandLine.arguments[i + 1]) ?? 1 : 1, start = Date(), finder = NiceLayout(items, screen: size), all = finder.find()
+            print("\(all.count) layouts in \(String(format: "%.2f", Date().timeIntervalSince(start))) s, \(items.count) widgets, now \(finder.now), then", all.map { "\($0.cost) (\($0.holes) holes)" })
+            if all.indices.contains(n - 1) { for k in items.indices { items[k].at = all[n - 1].places[items[k].id] ?? items[k].at } }
         }
         let model = BoardModel(items: items)
         Stores.shared.screenTime.seconds = Demo.isOn ? [:] : Stores.shared.screenTime.seconds
@@ -34,7 +49,7 @@ enum BoardSnapshot {
         // `--show edit`, `add`, `options:weather` or `settings:gallery`: another state to draw.
         let args = CommandLine.arguments
         let show = args.firstIndex(of: "--show").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1].components(separatedBy: ":") : nil } ?? []
-        if let s = show.first, s != "settings", s != "studio", s != "group" {
+        if let s = show.first, s != "settings", s != "studio", s != "group", s != "places" {
             model.follow()
             model.edit(true)
             if s == "add" { model.add(true) }

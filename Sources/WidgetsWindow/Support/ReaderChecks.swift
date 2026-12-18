@@ -32,6 +32,7 @@ enum ReaderChecks {
         ok("mail", ma.unread == 3 && ma.letters.map(\.from) == ["Teo", "Ana"] && ma.letters[0].isNew && ma.letters[1].subject == "Hello there")
         let an = NotesFeed.apple("n1\t60\tSoup\tSoup two leeks\nn2\t5\tTrip\t\n", now: now)
         ok("notes", an.map(\.title) == ["Trip", "Soup"] && an[1].text == "two leeks")
+        ok("notes from one minute keep their order", (0..<60).allSatisfy { NotesFeed.apple("a\t9\tOld\nb\t2\tNew\n", now: Date(timeIntervalSince1970: Double($0))).map(\.title) == ["New", "Old"] })
         ok("markdown", NotesFeed.preview("---\ntags: x\n---\n# Head\nSee [[Page|the page]] and [a link](http://x) **now**") == "Head See the page and a link now")
         ok("markdown to-dos", NotesFeed.todos("- [ ] One\n- [x] Two\n  * [ ] **Three**\n- [ ] ").map(\.text) == ["One", "Three"])
 

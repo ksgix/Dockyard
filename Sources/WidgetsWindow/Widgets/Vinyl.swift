@@ -20,6 +20,7 @@ extension Catalog {
 private struct VinylTile: View {
     @ObservedObject var np: NowPlaying
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -56,7 +57,7 @@ private struct VinylTile: View {
             }
         }
         .card(18)
-        .background { RoundedRectangle(cornerRadius: 26 * u, style: .continuous).fill((np.tint ?? .clear).opacity(0.28)).animation(.easeInOut(duration: 0.8), value: np.tint) }
+        .background { RoundedRectangle(cornerRadius: 26 * edge, style: .continuous).fill((np.tint ?? .clear).opacity(0.28)).animation(.easeInOut(duration: 0.8), value: np.tint) }
     }
 
     private func key(_ symbol: String, _ name: String, _ action: @escaping () -> Void) -> some View {

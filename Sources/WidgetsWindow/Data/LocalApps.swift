@@ -164,13 +164,14 @@ final class NotesFeed: Feed {
     }
 
     nonisolated static func apple(_ s: String, now: Date = Date()) -> [Page] {
-        Script.rows(s).compactMap { r -> Page? in
+        Script.rows(s).compactMap { r -> (Double, Page)? in
             guard r.count >= 3, let ago = Double(r[1]) else { return nil }
             var text = r.count > 3 ? r[3] : ""
             // The first line is the title again.
             if text.hasPrefix(r[2]) { text = String(text.dropFirst(r[2].count)) }
-            return Page(id: r[0], title: r[2], text: text.trimmingCharacters(in: .whitespaces), date: Date(timeIntervalSince1970: ((now.timeIntervalSince1970 - ago) / 60).rounded() * 60))
-        }.sorted { $0.date > $1.date }
+            return (ago, Page(id: r[0], title: r[2], text: text.trimmingCharacters(in: .whitespaces), date: Date(timeIntervalSince1970: ((now.timeIntervalSince1970 - ago) / 60).rounded() * 60)))
+            // By the second they're from, as the dates are whole minutes.
+        }.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
     nonisolated static func markdown(_ folder: String, todos: Bool) throws -> [Page] {

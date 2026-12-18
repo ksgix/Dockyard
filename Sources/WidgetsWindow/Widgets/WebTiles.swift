@@ -365,8 +365,13 @@ private struct RocketShape: Shape {
 
 extension Double {
     /// Few digits when it's large, more when it's tiny.
+    /// An amount of money someone has: dollars and cents, also when it's very little.
+    func sum(_ code: String) -> String {
+        formatted(.currency(code: code.uppercased()).presentation(.narrow).precision(.fractionLength(abs(self) >= 10000 ? 0 : 2)))
+    }
+    /// What one of something costs, with more digits for the cheapest coins.
     func price(_ code: String) -> String {
-        formatted(.currency(code: code.uppercased()).presentation(.narrow).precision(.fractionLength(abs(self) >= 10000 ? 0 : abs(self) >= 1 ? 2 : abs(self) >= 0.01 ? 4 : 8)))
+        formatted(.currency(code: code.uppercased()).presentation(.narrow).precision(.fractionLength(abs(self) >= 10000 ? 0 : abs(self) >= 1 || self == 0 ? 2 : abs(self) >= 0.01 ? 4 : 8)))
     }
 }
 
@@ -583,6 +588,7 @@ private struct Framed<Over: View>: View {
     let sample: Bool
     @ViewBuilder let over: Over
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
@@ -596,7 +602,7 @@ private struct Framed<Over: View>: View {
                 over.padding(18 * u)
             }
             .frame(width: g.size.width, height: g.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous))
         }
         .foregroundStyle(.white)
     }
@@ -928,6 +934,7 @@ private struct RepoTile: View {
     let feed: RepoFeed
     @State private var shown = 0
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
     var body: some View {
         Fed(feed: feed) { f in
             ZStack {
@@ -952,7 +959,7 @@ private struct RepoTile: View {
             .background(alignment: .topTrailing) {
                 Looping(loop: "spin", speed: 0.18) { Corners(points: Corners.star).fill(Palette.yellow.opacity(0.16)) }.frame(width: 150 * u, height: 150 * u).offset(x: 46 * u, y: -46 * u)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous))
             .onAppear { shown = f.sample ? f.stars : max(0, f.stars - min(40, f.stars / 10 + 1)); withAnimation(.snappy(duration: 1.2).delay(0.3)) { shown = f.stars } }
             .onChange(of: f.stars) { withAnimation(.snappy) { shown = f.stars } }
         }

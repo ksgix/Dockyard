@@ -4,10 +4,10 @@ import SwiftUI
 extension WidgetSpec {
     /// A widget with one feed: the same one wakes up with the page and fills the view.
     @MainActor static func fed<F: Feed, V: View>(_ id: String, _ title: String, _ symbol: String, _ group: WidgetGroup, _ about: String,
-                                                 size: Size, least: Size? = nil, most: Size? = nil, scales: Bool = true, shape: TileShape = .card, keywords: String = "", options: [WidgetOption] = [],
+                                                 size: Size, least: Size? = nil, most: Size? = nil, scales: Bool = true, readable: CGFloat = 0.8, shape: TileShape = .card, keywords: String = "", options: [WidgetOption] = [],
                                                  services: @escaping @MainActor (Options) -> [Service] = { _ in [] }, _ feed: F.Type, key: @escaping @MainActor (Options) -> String = { _ in "" },
                                                  @ViewBuilder view: @escaping @MainActor (F, WidgetContext) -> V) -> WidgetSpec {
-        WidgetSpec(id, title, symbol, group, about, size: size, least: least, most: most, scales: scales, shape: shape, keywords: keywords, options: options, services: services,
+        WidgetSpec(id, title, symbol, group, about, size: size, least: least, most: most, scales: scales, readable: readable, shape: shape, keywords: keywords, options: options, services: services,
                    sources: { [$0.feeds.get(F.self, key($0.options))] }) { view($0.feeds.get(F.self, key($0.options)), $0) }
     }
 }

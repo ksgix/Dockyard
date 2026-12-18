@@ -7,6 +7,7 @@ import SwiftUI
 struct WeatherTile: View {
     @ObservedObject var w: Weather
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -46,7 +47,8 @@ struct WeatherTile: View {
             .shadow(color: .black.opacity(0.3), radius: 3 * u, y: 1)
         }
         .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 34 * u, style: .continuous))
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 34 * edge, style: .continuous))
     }
 
     private var summary: String {
@@ -162,6 +164,7 @@ struct MusicTile: View {
     /// No cover came for this track, so don't keep the last one.
     @State private var bare = true
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
     @Environment(\.accessibilityReduceMotion) private var calm
 
     /// A picture of the window can't wait for the moving one to load.
@@ -187,7 +190,7 @@ struct MusicTile: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))   // tighter: a record sleeve
+            .clipShape(RoundedRectangle(cornerRadius: 14 * edge, style: .continuous))   // tighter: a record sleeve
             // Covers all of that with the same picture and shade. It isn't clipped, as its light
             // reaches past the widget.
             if moving, np.artwork != nil || !bare { MovingCover(art: np.artwork, playing: np.playing && np.player == .spotify).transition(.opacity) }
@@ -266,6 +269,7 @@ struct MusicTile: View {
 struct BatteryTile: View {
     @ObservedObject var battery: Battery
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -292,8 +296,9 @@ struct BatteryTile: View {
             }
         }
         .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26 * u, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
     }
 
     /// Deep enough for white text on top.

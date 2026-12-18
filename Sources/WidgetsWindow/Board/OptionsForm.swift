@@ -19,9 +19,8 @@ struct OptionsForm: View {
                     }
                 }
                 let looks = TileLook.options(spec)
-                if !spec.options.isEmpty, !looks.isEmpty { Divider() }
+                if !spec.options.isEmpty { Divider() }
                 ForEach(looks.filter { visible($0, options) }) { field($0, options) }
-                if spec.options.isEmpty, looks.isEmpty { Text("This widget has nothing to set.").font(.callout).foregroundStyle(.secondary) }
             }
         }
     }
@@ -70,6 +69,20 @@ struct OptionsForm: View {
                 }
             case .apps:
                 AppsField(value: value)
+            case .percent(let range):
+                let now = Double(value.wrappedValue) ?? 100
+                HStack {
+                    Text(o.title)
+                    Spacer()
+                    if now != 100 { Button("Reset") { value.wrappedValue = "100" }.buttonStyle(.link) }
+                    Text("\(Int(now))%").monospacedDigit().foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
+                    Slider(value: Binding(get: { now }, set: { value.wrappedValue = String(Int(($0 / 10).rounded() * 10)) }), in: range) { Text(o.title) }
+                        .labelsHidden().accessibilityValue("\(Int(now))%")
+                    Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
+                }
             }
             if let note = o.note { Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }

@@ -20,6 +20,8 @@ struct WidgetOption: Identifiable {
         case file(folders: Bool)
         /// Several, as bundle IDs.
         case apps
+        /// A slider, in steps of ten.
+        case percent(ClosedRange<Double>)
     }
     let id: String, title: String
     var form: Form
@@ -81,6 +83,8 @@ struct WidgetSpec: Identifiable {
     var options: [WidgetOption] = []
     /// Grows and shrinks as a whole. Lists keep their text size and show more rows instead.
     var scales = true
+    /// The least its text shrinks to in a small box, next to its usual size.
+    var readable: CGFloat = 0.8
     var shape = TileShape.card
     /// Other words to find it by: the apps it works with.
     var keywords = ""
@@ -91,7 +95,7 @@ struct WidgetSpec: Identifiable {
     var view: @MainActor (WidgetContext) -> AnyView
 
     init<V: View>(_ id: String, _ title: String, _ symbol: String, _ group: WidgetGroup, _ about: String,
-                  size: Size, least: Size? = nil, most: Size? = nil, scales: Bool = true, shape: TileShape = .card, keywords: String = "", options: [WidgetOption] = [],
+                  size: Size, least: Size? = nil, most: Size? = nil, scales: Bool = true, readable: CGFloat = 0.8, shape: TileShape = .card, keywords: String = "", options: [WidgetOption] = [],
                   services: @escaping @MainActor (Options) -> [Service] = { _ in [] },
                   sources: @escaping @MainActor (WidgetContext) -> [Source] = { _ in [] },
                   @ViewBuilder view: @escaping @MainActor (WidgetContext) -> V) {
@@ -99,7 +103,7 @@ struct WidgetSpec: Identifiable {
         self.size = size
         self.least = least ?? size
         self.most = most ?? (min(BoardGrid.columns, size.w * 2), min(BoardGrid.rows, size.h * 2))
-        self.scales = scales; self.shape = shape; self.options = options; self.sources = sources
+        self.scales = scales; self.readable = readable; self.shape = shape; self.options = options; self.sources = sources
         self.keywords = keywords; self.services = services
         self.view = { AnyView(view($0)) }
     }
@@ -166,7 +170,7 @@ enum Catalog {
         WidgetSpec("github", "GitHub", "chevron.left.forwardslash.chevron.right", .code, "Your contribution graph", size: (3, 2), least: (3, 2), most: (9, 4),
                    services: { _ in [.github] }, sources: { [$0.stores.githubSource] }) { GitHubTile(gh: $0.stores.github) },
         WidgetSpec("screentime", "Screen time", "hourglass", .mac, "Today's time at the Mac, and in which apps", size: (2, 2), most: (5, 5)) { ScreenTimeTile(st: $0.stores.screenTime) },
-        WidgetSpec("battery", "Battery", "battery.75percent", .mac, "The charge as a liquid that sways", size: (3, 2), least: (2, 1), most: (6, 4),
+        WidgetSpec("battery", "Battery", "battery.75percent", .mac, "The charge as a liquid that sways", size: (3, 2), least: (2, 1), most: (6, 4), readable: 0.6,
                    sources: { [$0.stores.batterySource] }) { BatteryTile(battery: Demo.isOn || $0.feeds.sample ? .sample : .shared) },
         WidgetSpec("claude", "Claude", "sparkle", .code, "How much of your Claude limits is used", size: (4, 1), most: (8, 2),
                    sources: { [$0.stores.claudeSource] }) { ClaudeTile(usage: $0.stores.claude) },

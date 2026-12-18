@@ -11,6 +11,9 @@ final class LayoutEditor: ObservableObject {
     @Published private(set) var note: String?
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
+    /// While a nice layout is being worked out.
+    @Published private(set) var arranging = false
+    private var nice: (page: String, shown: [String: GridRect], all: [[String: GridRect]], at: Int)?
     private var past: [[BoardPage]] = [], future: [[BoardPage]] = []
     private var typing: (id: String, option: String, at: Date)?
     private var store: ConfigStore { .shared }
@@ -106,6 +109,43 @@ final class LayoutEditor: ObservableObject {
         change { $0[self.page].items = BoardGrid.fromList(BoardEntry.kinds).map { var i = $0; i.id = UUID().uuidString; return i } }
     }
 
+    // MARK: Nice layout
+
+    /// Puts the page in order. Pressed again, it shows another way, made from the same first layout.
+    func arrange() {
+        guard !arranging else { return }
+        let now = items, id = pages[page].id
+        guard now.count > 1 else { say("Add a few widgets first, then this puts them in order."); return }
+        if let n = nice, n.page == id, n.shown == Self.places(now) { take((n.at + 1) % n.all.count, of: n.all); return }
+        let finder = NiceLayout(now, screen: NSScreen.main?.frame.size ?? CGSize(width: 1512, height: 982))
+        arranging = true
+        Task {
+            // Not here: it takes a moment, and the widgets shouldn't stop for it.
+            let found = await Task.detached(priority: .userInitiated) { (all: finder.find(), now: finder.now) }.value
+            arranging = false
+            // Something was changed meanwhile.
+            guard pages[page].id == id, Self.places(items) == Self.places(now) else { return }
+            guard let best = found.all.first else { say("These widgets don't fit any better."); return }
+            let all = found.all.map(\.places)
+            if found.now <= best.cost + 0.01 {
+                let mine = Self.places(now), others = all.filter { $0 != mine }
+                nice = (id, mine, [mine] + others, 0)
+                say(others.isEmpty ? "This is as nice as it gets." : "This is already a nice layout. Click again to see another.", beep: false)
+            } else { take(0, of: all) }
+        }
+    }
+
+    private func take(_ i: Int, of all: [[String: GridRect]]) {
+        selected = nil
+        change { pages in
+            for n in pages[self.page].items.indices { if let r = all[i][pages[self.page].items[n].id] { pages[self.page].items[n].at = r } }
+        }
+        nice = (pages[page].id, Self.places(items), all, i)
+        say(all.count > 1 ? "Layout \(i + 1) of \(all.count). Click again for another, or ⌘Z to go back." : "⌘Z goes back.", beep: false)
+    }
+
+    private static func places(_ items: [BoardItem]) -> [String: GridRect] { Dictionary(items.map { ($0.id, $0.at) }) { a, _ in a } }
+
     // MARK: Undo
 
     private func change(remember: Bool = true, _ edit: (inout [BoardPage]) -> Void) {
@@ -146,8 +186,8 @@ final class LayoutEditor: ObservableObject {
         canRedo = !future.isEmpty
     }
 
-    private func say(_ text: String) {
-        NSSound.beep()
+    private func say(_ text: String, beep: Bool = true) {
+        if beep { NSSound.beep() }
         withAnimation { note = text }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.note == text { withAnimation { self?.note = nil } } }
     }

@@ -202,6 +202,7 @@ private struct LayoutSettings: View {
                     .labelsHidden().fixedSize()
                     Button { editor.addPage() } label: { Image(systemName: "plus") }.help("Add a page")
                     Spacer()
+                    Button { editor.arrange() } label: { Label("Nice layout", systemImage: "wand.and.stars") }.disabled(editor.arranging).help("Put the widgets in order. Click again for another way.")
                     Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!editor.canUndo).help("Undo")
                     Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!editor.canRedo).help("Redo")
                     Button("Edit full screen") { Board.shared.openEditing() }

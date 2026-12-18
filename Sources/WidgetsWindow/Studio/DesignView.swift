@@ -75,6 +75,7 @@ struct DesignFace: View {
     var editing = false
     var tap: (Layer) -> Void = { _ in }
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
 
     var body: some View {
         let face = ZStack(alignment: .topLeading) {
@@ -84,7 +85,7 @@ struct DesignFace: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        if design.glass { face.glass() } else { face.clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous)) }
+        if design.glass { face.glass() } else { face.clipShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous)) }
     }
 
     private func shows(_ l: Layer) -> Bool {
@@ -126,6 +127,7 @@ struct LayerView: View {
     var editing = false
     var tap: () -> Void = {}
     @Environment(\.unit) private var u
+    @Environment(\.letters) private var letters
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var here = false
     @State private var over = false
@@ -272,11 +274,11 @@ struct LayerView: View {
     }
     private func font(_ l: Layer) -> Font {
         switch l.face {
-        case "compressed": .numeral(l.size * u, weight(l))
-        case "rounded": .system(size: l.size * u, weight: weight(l), design: .rounded).monospacedDigit()
-        case "serif": .system(size: l.size * u, weight: weight(l), design: .serif).monospacedDigit()
-        case "monospaced": .system(size: l.size * u, weight: weight(l), design: .monospaced)
-        default: .system(size: l.size * u, weight: weight(l)).monospacedDigit()
+        case "compressed": .numeral(l.size * u * letters, weight(l))
+        case "rounded": .system(size: l.size * u * letters, weight: weight(l), design: .rounded).monospacedDigit()
+        case "serif": .system(size: l.size * u * letters, weight: weight(l), design: .serif).monospacedDigit()
+        case "monospaced": .system(size: l.size * u * letters, weight: weight(l), design: .monospaced)
+        default: .system(size: l.size * u * letters, weight: weight(l)).monospacedDigit()
         }
     }
     private func outline(_ l: Layer) -> AnyShape {

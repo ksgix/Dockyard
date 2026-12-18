@@ -15,7 +15,7 @@ extension Catalog {
                    sources: { [$0.stores.mac.part(.disk)] }) { DiskTile(mac: $0.stores.mac) },
         WidgetSpec("busy", "Busiest apps", "flame", .mac, "The apps that use the most processor or memory", size: (3, 3), least: (3, 2), most: (5, 8), scales: false, keywords: "activity monitor programs",
                    options: [.choice("by", "Sort by", [("cpu", "Processor"), ("memory", "Memory")])], sources: { [$0.stores.mac.part(.busy)] }) { BusyTile(mac: $0.stores.mac, byMemory: $0.options["by"] == "memory") },
-        WidgetSpec("devices", "Device batteries", "airpodspro", .mac, "AirPods, mouse, keyboard and other Bluetooth things", size: (3, 2), least: (2, 2), most: (6, 4), keywords: "bluetooth airpods headphones",
+        WidgetSpec("devices", "Device batteries", "airpodspro", .mac, "AirPods, mouse, keyboard and other Bluetooth things", size: (3, 2), least: (2, 2), most: (6, 4), readable: 0.72, keywords: "bluetooth airpods headphones",
                    sources: { [$0.feeds.get(DevicesFeed.self)] }) { DevicesTile(feed: $0.feeds.get(DevicesFeed.self)) },
         WidgetSpec("uptime", "Uptime", "power", .mac, "How long the Mac has been on", size: (2, 1), least: (2, 1), most: (4, 2)) { _ in UptimeTile() },
         WidgetSpec("volume", "Volume", "speaker.wave.2.fill", .mac, "Drag anywhere on it to set the volume", size: (3, 1), least: (2, 1), most: (6, 2), keywords: "sound",
@@ -335,6 +335,7 @@ final class DevicesFeed: Feed {
 private struct DevicesTile: View {
     let feed: DevicesFeed
     @Environment(\.unit) private var u
+    @Environment(\.picture) private var p
 
     var body: some View {
         Fed(feed: feed) { f in
@@ -348,7 +349,7 @@ private struct DevicesTile: View {
                     ForEach(f.devices.prefix(4)) { d in
                         let low = d.levels.filter { $0.name != "Case" }.map(\.level).min() ?? d.levels[0].level
                         VStack(spacing: 7 * u) {
-                            Ring(part: low, color: low < 0.2 ? Palette.red : Palette.green, width: 7) { Image(systemName: d.symbol).font(.system(size: 24 * u)) }.frame(width: 74 * u, height: 74 * u)
+                            Ring(part: low, color: low < 0.2 ? Palette.red : Palette.green, width: 7) { Image(systemName: d.symbol).font(.system(size: 24 * p)) }.frame(width: 74 * p, height: 74 * p)
                             Text("\(Int((low * 100).rounded()))%").font(.numeral(24 * u)).frame(height: 18 * u)
                             Text(d.name).font(.system(size: 12 * u, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                             if let c = d.levels.first(where: { $0.name == "Case" }) { Text("Case \(Int((c.level * 100).rounded()))%").font(.system(size: 11 * u)).foregroundStyle(.quiet) }
@@ -791,6 +792,7 @@ private struct PhotoTile: View {
     @State private var image: NSImage?
     @State private var count = 0
     @Environment(\.unit) private var u
+    @Environment(\.edge) private var edge
 
     var body: some View {
         GeometryReader { g in
@@ -806,7 +808,7 @@ private struct PhotoTile: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 26 * edge, style: .continuous))
             .task(id: "\(feed.files.count)\(feed.key)\(every)") {
                 guard !feed.files.isEmpty else { return }
                 let size = max(g.size.width, g.size.height) * 2.4

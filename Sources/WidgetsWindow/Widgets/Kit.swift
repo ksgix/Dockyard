@@ -312,7 +312,7 @@ extension Double {
         let a = abs(self)
         return a >= 1e9 ? String(format: "%.1fB", self / 1e9) : a >= 1e6 ? String(format: "%.1fM", self / 1e6) : a >= 1e4 ? String(format: "%.1fK", self / 1e3) : formatted(.number.precision(.fractionLength(0)))
     }
-    var signedPercent: String { String(format: "%+.1f%%", self) }
+    var signedPercent: String { abs(self) < 0.05 ? "0.0%" : String(format: "%+.1f%%", self) }
 }
 
 enum Palette {

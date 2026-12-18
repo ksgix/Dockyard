@@ -28,6 +28,8 @@ Press **⌘E** while the widgets are open, or click the small sliders at the bot
 
 - **Drag** a widget to move it. The others make way. Drag its lower right corner to resize it.
 - **Click** it for its options: which city, which app the data comes from, colours, and so on. Right-click it to duplicate it or to move it to another page.
+- **Text size** is in every widget's options, from 70% to 140%. A widget in a small box keeps its text readable by itself.
+- **Nice layout** puts a full page in order: no holes, shared edges, the shape of your screen. It changes sizes a little and keeps widgets near where they were. Click it again for another way.
 - The **cross** removes it, as does the Delete key. **⌘Z** and **⇧⌘Z** undo and redo.
 - **Add widget** opens the gallery, where you can search for a widget or an app.
 - **Pages** hold different sets, for example one for work and one for home. The arrow keys turn them.
@@ -203,7 +205,7 @@ swift build && .build/debug/WidgetsWindow --open
 | `--demo` | Fills every widget with made-up data. It saves no settings and reads none of your accounts |
 | `--snapshot out.png [1728x1117]` | Draws the window to a picture without showing it, then quits. The screenshot above is `--demo --snapshot` |
 | `--show <what>` | With `--snapshot`: `edit`, `add`, `options:<widget>`, `settings:<page>`, `studio:home`, `studio:<template>`, or a group of the gallery such as `group:Music` |
-| `--set <widget>.<option>=<value>` | With `--snapshot`: another choice in a widget's options, such as `tasks.from=linear` |
+| `--set <widget>.<option>=<value>` | With `--snapshot`: another choice in a widget's options, such as `tasks.from=linear`. `*` is every widget: `*.textsize=130` |
 | `--check` | Debug builds: tries every widget with every choice at three sizes, the studio, the settings and the readers for each service |
 | `--drive [folder]` | Debug builds: uses the window and the studio with mouse and key events. It takes over the screen, so run it in a virtual machine |
 | `--idle [widget…]` | Debug builds: how much of the processor each widget takes at rest. Without names it needs `--demo` before it |
@@ -242,7 +244,7 @@ WidgetSpec("moon", "Moon", "moonphase.waxing.gibbous", .weather, "Tonight's moon
 
 1. Add it to one of the lists in `Widgets/`, with its sizes in cells and its options. The gallery, the options form and Settings pick it up from there.
 2. If it needs data, write a `Feed`: one `load()` that fetches, and one `fill()` with made-up data for the gallery and `--demo`. Name it under `sources`, so it runs only while the widget is on screen.
-3. Draw it. Sizes are in points times `@Environment(\.unit)`, and `Widgets/Kit.swift` has what most widgets need.
+3. Draw it. Sizes are in points times `@Environment(\.unit)`, rounded corners times `\.edge`, and `Widgets/Kit.swift` has what most widgets need.
 4. Run `--check`.
 
 ## Dock Lab: experiments with Apple's real Dock, in a VM

@@ -15,6 +15,7 @@ enum Checks {
         files()
         readers()
         ReaderChecks.run(ok)
+        layouts()
         widgets()
         print("checked \(count), wrong \(wrong)")
         exit(wrong == 0 ? 0 : 1)
@@ -112,13 +113,66 @@ enum Checks {
         ok("a link counts as running", link.runs)
     }
 
+    private static func texts(_ s: WidgetSpec) {
+        func unit(_ t: String?) -> CGFloat { TileSize(s, w: s.size.w, h: s.size.h, text: t).unit }
+        ok("a text size is kept within its limits", unit("120") == 1.2 && unit("9000") == 1.4 && unit("-5") == 0.7 && unit("big") == 1)
+        let d = Catalog.spec(Design()), half = TileSize(d, w: d.least.w, h: d.least.h, text: "120")
+        ok("only the letters grow in a design", half.unit < 0.8 && abs(half.unit * half.letters - 0.96) < 0.001)
+        ok("sums have cents", 0.0.sum("usd").hasSuffix("0.00") && 0.5.sum("usd").hasSuffix("0.50") && 0.0.price("usd").hasSuffix("0.00") && 0.0.signedPercent == "0.0%")
+    }
+
+    /// Boards of any widgets, put down anyhow, come out complete and in order.
+    private static func layouts() {
+        var seed: UInt64 = 7
+        func dice(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+        let screen = CGSize(width: 1512, height: 982)
+        for count in [2, 3, 5, 8, 11, 14, 18, 24, 32, 45] {
+            var items: [BoardItem] = []
+            for _ in 0..<count {
+                let s = Catalog.all[dice(Catalog.all.count)], size = count > 24 || dice(3) == 0 ? s.least : s.size
+                if let at = BoardGrid.room(w: size.w, h: size.h, in: items) { items.append(BoardItem(id: "\(items.count)", kind: s.id, at: at)) }
+            }
+            let start = Date(), finder = NiceLayout(items, screen: screen), all = finder.find(), time = Date().timeIntervalSince(start)
+            if CommandLine.arguments.contains("--verbose") { print("nice: \(items.count) widgets, \(String(format: "%.2f", time)) s, now \(finder.now),", all.map { "\(String(format: "%.1f", $0.cost))/\($0.holes)" }) }
+            ok("\(count) widgets have a nice layout", !all.isEmpty)
+            for r in all {
+                let rects = items.compactMap { r.places[$0.id] }
+                ok("\(count) widgets are all there", rects.count == items.count)
+                ok("\(count) widgets don't overlap", rects.indices.allSatisfy { i in BoardGrid.isFree(rects[i], Array(rects[..<i])) })
+                ok("\(count) widgets keep to their sizes", zip(items, rects).allSatisfy { i, r in i.spec.map { r.w >= min($0.least.w, i.at.w) && r.h >= min($0.least.h, i.at.h) && r.w <= max($0.most.w, i.at.w) && r.h <= max($0.most.h, i.at.h) } ?? false })
+            }
+            ok("\(count) widgets come out the same each time", finder.find(1).first?.places == all.first?.places)
+        }
+        // The button itself: in order, another way, back again.
+        if Demo.isOn {
+            let editor = LayoutEditor.shared, first = editor.items
+            func press() { editor.arrange(); let end = Date() + 20; while editor.arranging, Date() < end { RunLoop.main.run(until: Date() + 0.02) } }
+            editor.add("moon"); editor.add("github")
+            let messy = editor.items
+            press(); let one = editor.items
+            press(); let two = editor.items
+            ok("the button puts the page in order", !editor.arranging && one != messy && Set(one.map(\.id)) == Set(messy.map(\.id)))
+            ok("pressed again, it shows another way", two != one && two != messy)
+            editor.undo(); ok("undo goes back one way", editor.items == one)
+            editor.undo(); ok("undo goes back to the first", editor.items == messy)
+            editor.undo(); editor.undo(); ok("the page is as it was", editor.items == first)
+        }
+        ok("one widget has nothing to put in order", NiceLayout([BoardItem(kind: "clock", at: GridRect(x: 0, y: 0, w: 3, h: 3))], screen: screen).find().isEmpty)
+    }
+
     /// Every widget with every choice, at its smallest, usual and largest size, draws something.
     private static func widgets() {
         ok("no two widgets share a name", Set(Catalog.all.map(\.id)).count == Catalog.all.count)
+        texts(Catalog.spec("tasks")!)
         for s in Catalog.all {
             ok("\(s.id) has a symbol", NSImage(systemSymbolName: s.symbol, accessibilityDescription: nil) != nil)
             ok("\(s.id) sizes fit", s.least.w <= s.size.w && s.least.h <= s.size.h && s.size.w <= s.most.w && s.size.h <= s.most.h && s.most.w <= BoardGrid.columns && s.most.h <= BoardGrid.rows)
             for o in s.options { if let w = o.when { ok("\(s.id).\(o.id) depends on a real choice", s.options.contains { $0.id == w.id }) } }
+            ok("\(s.id) can have larger text", TileLook.options(s).contains { $0.id == "textsize" } && !s.options.contains { o in TileLook.options(s).contains { $0.id == o.id } })
+            let usual = TileSize(s, w: s.size.w, h: s.size.h, text: nil), small = TileSize(s, w: s.least.w, h: s.least.h, text: nil)
+            ok("\(s.id) looks as designed at its usual size", usual.unit == 1 && usual.edge == 1 && usual.letters == 1 && usual.give == 1)
+            ok("\(s.id) can be read at its smallest", small.unit >= min(1, s.readable) && small.edge == 1)
+            for t in ["70", "140"] { for size in [s.size, s.least] { ok("\(s.id) with text at \(t)% at \(size) draws", draws(s, size, ["textsize": t])) } }
             var tries: [[String: String]] = [[:]]
             for o in s.options {
                 if case .choice(let values) = o.form {

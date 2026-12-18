@@ -76,6 +76,8 @@ private struct BoardTools: View {
             HStack(spacing: 14) {
                 if model.editing {
                     Button { model.add(true) } label: { Label("Add widget", systemImage: "plus") }.buttonStyle(TileButton())
+                    Button { editor.arrange() } label: { Label("Nice layout", systemImage: "wand.and.stars") }.buttonStyle(TileButton())
+                        .disabled(editor.arranging).opacity(editor.arranging ? 0.5 : 1).help("Put the widgets in order. Click again for another way.")
                     Divider().frame(height: 18)
                     tool("arrow.uturn.backward", "Undo", on: editor.canUndo) { editor.undo() }
                     tool("arrow.uturn.forward", "Redo", on: editor.canRedo) { editor.redo() }

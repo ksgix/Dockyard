@@ -4,7 +4,7 @@ import SwiftUI
 
 extension Catalog {
     static let tradeWidgets: [WidgetSpec] = [
-        .fed("portfolio", "Portfolio", "chart.pie.fill", .money, "What your account is worth, and what's in it. It only reads", size: (4, 4), least: (3, 2), most: (7, 9),
+        .fed("portfolio", "Portfolio", "chart.pie.fill", .money, "What your account is worth, and what's in it. It only reads", size: (4, 4), least: (3, 2), most: (7, 9), readable: 1,
              keywords: "trading broker trading212 interactive brokers ibkr capital.com cfd forex alpaca coinbase kraken binance bybit stocks etf crypto shares",
              options: [.choice("from", "Account", Broker.allCases.map { ($0.rawValue, $0.service.title) }),
                        .choice("side", "Which one", [("live", "Live"), ("demo", "Demo")], note: "Also on the widget: click Live or Demo.").only("from", Broker.capital.rawValue),
@@ -36,33 +36,36 @@ private struct PortfolioTile: View {
     @Environment(\.unit) private var u
     var body: some View {
         Fed(feed: feed) { f in
-            let a = f.account, up = (a.change ?? 0) >= 0, c = up ? Palette.green : Palette.red
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: 8 * u) {
-                    Heading(text: f.broker.service.title, side: a.date?.formatted(.dateTime.day().month()) ?? "", help: "Open \(f.broker.service.title)") { Apps.open(url: f.broker.page) }
-                    if let side { Sides(side: side, pick: pick) }
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 9 * u) {
-                    if !hide { Text(a.total.price(a.money)).font(.numeral(46 * u)).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: a.total)).animation(.snappy, value: a.total) }
-                    if let p = a.percent { Text(p.signedPercent).font(hide ? .numeral(46 * u) : .system(size: 15 * u, weight: .semibold)).monospacedDigit().foregroundStyle(c) }
-                }
-                .frame(height: 44 * u).padding(.top, 8 * u)
-                if let d = a.change { Text((hide ? "" : (d >= 0 ? "+" : "−") + abs(d).price(a.money) + " ") + a.span).font(.system(size: 12.5 * u)).foregroundStyle(.quiet).lineLimit(1).padding(.top, 2 * u) }
-                if a.past.count > 2 { Spark(values: a.past, color: c, dot: true).frame(height: 42 * u).padding(.top, 9 * u) }
-                Shares(holdings: a.holdings, cash: a.cash).frame(height: 9 * u).padding(.top, 11 * u)
-                if a.holdings.isEmpty { Nothing(text: "Only cash here.") } else {
-                    Rows(items: a.holdings, height: 34, gap: 4) { h in
-                        HStack(spacing: 9 * u) {
-                            Circle().fill(Shares.color(a.holdings.firstIndex(of: h) ?? 0)).frame(width: 8 * u, height: 8 * u)
-                            Text(h.name).font(.system(size: 13.5 * u, weight: .bold)).lineLimit(1).fixedSize()
-                            Text(h.about).font(.system(size: 12 * u)).foregroundStyle(.quiet).lineLimit(1)
-                            Spacer(minLength: 4 * u)
-                            Text(hide ? (a.total > 0 ? (h.value / a.total).formatted(.percent.precision(.fractionLength(0))) : "") : h.value.price(a.money)).font(.system(size: 13 * u)).monospacedDigit().lineLimit(1)
-                            if let x = h.change { Text(x.signedPercent).font(.system(size: 12.5 * u, weight: .medium)).monospacedDigit().foregroundStyle(x >= 0 ? Palette.green : Palette.red).frame(width: 56 * u, alignment: .trailing) }
-                        }
-                        .frame(height: 34 * u)
+            let a = f.account, change = a.change ?? 0, c = abs(change) < 0.005 ? Color.quiet : change > 0 ? Palette.green : Palette.red
+            GeometryReader { g in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 8 * u) {
+                        Heading(text: f.broker.service.title, side: a.date?.formatted(.dateTime.day().month()) ?? "", help: "Open \(f.broker.service.title)") { Apps.open(url: f.broker.page) }
+                        if let side { Sides(side: side, pick: pick) }
                     }
-                    .padding(.top, 7 * u)
+                    HStack(alignment: .firstTextBaseline, spacing: 9 * u) {
+                        if !hide { Text(a.total.sum(a.money)).font(.numeral(46 * u)).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: a.total)).animation(.snappy, value: a.total) }
+                        if let p = a.percent { Text(p.signedPercent).font(hide ? .numeral(46 * u) : .system(size: 15 * u, weight: .semibold)).monospacedDigit().foregroundStyle(c) }
+                    }
+                    .frame(height: 44 * u).padding(.top, 8 * u)
+                    if let d = a.change { Text((hide ? "" : (abs(d) < 0.005 ? "" : d > 0 ? "+" : "−") + abs(d).sum(a.money) + " ") + a.span).font(.system(size: 12.5 * u)).foregroundStyle(.quiet).lineLimit(1).padding(.top, 2 * u) }
+                    // The curve comes after the first thing you hold, where there's room for both.
+                    if a.past.count > 2, g.size.height > 200 * u { Spark(values: a.past, color: c, dot: true).frame(height: 42 * u).padding(.top, 9 * u) }
+                    Shares(holdings: a.holdings, cash: a.cash).frame(height: 9 * u).padding(.top, 11 * u)
+                    if a.holdings.isEmpty { Nothing(text: "Only cash here.") } else {
+                        Rows(items: a.holdings, height: 34, gap: 4) { h in
+                            HStack(spacing: 9 * u) {
+                                Circle().fill(Shares.color(a.holdings.firstIndex(of: h) ?? 0)).frame(width: 8 * u, height: 8 * u)
+                                Text(h.name).font(.system(size: 13.5 * u, weight: .bold)).lineLimit(1).fixedSize()
+                                if g.size.width > 300 * u { Text(h.about).font(.system(size: 12 * u)).foregroundStyle(.quiet).lineLimit(1) }
+                                Spacer(minLength: 4 * u)
+                                Text(hide ? (a.total > 0 ? (h.value / a.total).formatted(.percent.precision(.fractionLength(0))) : "") : h.value.sum(a.money)).font(.system(size: 13 * u)).monospacedDigit().lineLimit(1).fixedSize()
+                                if let x = h.change { Text(x.signedPercent).font(.system(size: 12.5 * u, weight: .medium)).monospacedDigit().foregroundStyle(x >= 0 ? Palette.green : Palette.red).frame(width: 56 * u, alignment: .trailing) }
+                            }
+                            .frame(height: 34 * u)
+                        }
+                        .padding(.top, 7 * u)
+                    }
                 }
             }
         }
