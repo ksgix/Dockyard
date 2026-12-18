@@ -91,6 +91,9 @@ struct Story: Identifiable, Equatable {
     var date: Date?
     var points: Int?, comments: Int?
     var talk: String?
+    var emoji: String?, picture: String?
+    /// The first paragraph, in short.
+    var about = ""
 }
 
 final class HackerNewsFeed: Feed {
@@ -112,16 +115,29 @@ final class HackerNewsFeed: Feed {
     }
 }
 
-/// Any RSS or Atom feed.
+/// Any RSS or Atom feed, or Kagi News.
 final class NewsFeed: Feed {
     @Published private(set) var stories: [Story] = []
     @Published private(set) var title = ""
-    override var every: Double { 600 }
+    /// The topics by their names.
+    @Published private(set) var about = ""
+    fileprivate var files: [String] = []
+    /// Kagi News comes out once a day.
+    override var every: Double { topics == nil ? 600 : 3600 }
     static let known: [(value: String, title: String)] = [
         ("https://feeds.bbci.co.uk/news/world/rss.xml", "BBC News"), ("https://www.theguardian.com/international/rss", "The Guardian"), ("https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", "The New York Times"), ("https://rss.dw.com/rdf/rss-en-all", "Deutsche Welle"),
-        ("https://www.theverge.com/rss/index.xml", "The Verge"), ("https://feeds.arstechnica.com/arstechnica/index", "Ars Technica"), ("https://feeds.macrumors.com/MacRumors-All", "MacRumors"), ("own", "Another address")]
+        ("https://www.theverge.com/rss/index.xml", "The Verge"), ("https://feeds.arstechnica.com/arstechnica/index", "Ars Technica"), ("https://feeds.macrumors.com/MacRumors-All", "MacRumors"), ("kagi", "Kagi News"), ("own", "Another address")]
+
+    static func key(_ o: Options) -> String {
+        switch o["from"] {
+        case "own": o["url"]
+        case "kagi": "kagi|" + (o["topic"] == "more" ? o.list("topics").prefix(4).joined(separator: ",") : o["topic"])
+        default: o["from"]
+        }
+    }
 
     override func load() async throws {
+        if let topics { try await kagi(topics); return }
         guard !key.isEmpty else { throw Problem(text: "Put the address of an RSS feed in this widget's options.") }
         let d = try await Web.data(key.contains("://") ? key : "https://" + key)
         let p = FeedReader.read(d)
@@ -130,9 +146,91 @@ final class NewsFeed: Feed {
         stories = p.stories
     }
     override func fill() {
+        if topics != nil {
+            title = "Kagi News"
+            about = (topics ?? []).joined(separator: ", ")
+            stories = [("🚂", "Night trains return to the Alps after thirty years", "Rail", 41), ("🐋", "Scientists count the whales from space", "Wildlife", 28), ("🌾", "Bakers find the grain their grandparents used", "Food", 17), ("🌬️", "The village that runs on its own wind", "Energy", 33), ("🏛️", "A museum opens its drawers to the public", "Culture", 22),
+                       ("🎾", "Rain forces tennis final into a third day", "Sport", 36), ("🔭", "A new telescope sends its first pictures home", "Space", 52), ("🚲", "The city that gave its ring road to bicycles", "Cities", 19), ("🧊", "Old ice tells of a warmer spring", "Climate", 24), ("🎻", "A lost quartet is heard again", "Music", 12)]
+                .enumerated().map { Story(id: "\($0)", title: $1.1, source: $1.2, points: $1.3, emoji: $1.0) }
+            return
+        }
         title = "The Morning Post"
         stories = ["Night trains return to the Alps after thirty years", "A museum opens its drawers to the public", "Rain forces tennis final into a third day", "The village that runs on its own wind", "Scientists count the whales from space", "Bakers find the grain their grandparents used", "City turns a car park into a meadow"]
             .enumerated().map { Story(id: "\($0)", title: $1, source: "", date: Date().addingTimeInterval(-2400 * Double($0 + 1))) }
+    }
+}
+
+// Kagi News: a digest of what many papers write, once a day. Free to use with its name on it, not for business (CC BY-NC).
+extension NewsFeed {
+    /// The topics asked for, when it's Kagi News.
+    var topics: [String]? { key.hasPrefix("kagi|") ? key.dropFirst(5).components(separatedBy: ",").filter { !$0.isEmpty } : nil }
+    /// Where its title leads.
+    var page: String? { topics == nil ? nil : "https://news.kagi.com/" + (files.first ?? "") }
+
+    static let kagiTopics: [(value: String, title: String)] = ["World", "USA", "Europe", "Asia", "Africa", "Business", "Economy", "Technology", "AI", "Science", "Space", "Medicine", "Climate Change", "Cybersecurity", "Apple", "Gaming", "Entertainment", "Movies", "Music", "Sports", "Soccer", "Formula 1"]
+        .map { ($0, $0) } + [("more", "Others…")]
+
+    fileprivate func kagi(_ wanted: [String]) async throws {
+        guard !wanted.isEmpty else { throw Problem(text: "Write the topics you want in this widget's options, such as Portugal or Linux.") }
+        var found: [String] = [], called: [String] = []
+        if wanted.allSatisfy({ w in Self.kagiTopics.contains { $0.value == w } }) { found = wanted.map(Self.file); called = wanted } else {
+            // Someone may still be typing. Then this one is let go before it asks for anything.
+            try await Task.sleep(for: .seconds(0.8))
+            let all = try await Web.json("https://news.kagi.com/kite.json")["categories"].list.compactMap { c in c["name"].string.flatMap { n in c["file"].string.map { (name: n, file: $0.replacingOccurrences(of: ".json", with: "")) } } }
+            for w in wanted {
+                guard let f = Self.topic(w, all) else { throw Problem(text: "Kagi News has no topic called \(w).", link: "https://news.kagi.com", button: "See its topics") }
+                // "USA | Texas" is Texas here.
+                if !found.contains(f.file) { found.append(f.file); called.append((f.name.components(separatedBy: "|").last ?? "").trimmingCharacters(in: .whitespaces)) }
+            }
+        }
+        let files = found
+        // Which issue it is, for the addresses of its stories. The news can do without it.
+        async let issue = try? Web.json("https://news.kagi.com/api/batches/latest")
+        let parts = try await withThrowingTaskGroup(of: (Int, JSON).self) { g in
+            for (i, f) in files.enumerated() { g.addTask { (i, try await Web.json("https://news.kagi.com/\(Self.path(f)).json")) } }
+            return try await g.reduce(into: [Int: JSON]()) { $0[$1.0] = $1.1 }
+        }
+        let latest = await issue ?? JSON(nil), lists = files.indices.map { Self.stories(parts[$0] ?? JSON(nil), files[$0], issue: latest) }
+        // One of each in turn. A story can be in two topics.
+        var mixed: [Story] = [], seen: Set<String> = []
+        for n in 0..<(lists.map(\.count).max() ?? 0) { for l in lists where l.indices.contains(n) && seen.insert(l[n].title).inserted { mixed.append(l[n]) } }
+        guard !mixed.isEmpty else { throw Problem(text: "There's nothing in this topic today.") }
+        self.files = files.map(Self.path)
+        about = called.joined(separator: ", ")
+        title = "Kagi News"
+        if stories != mixed { stories = Array(mixed.prefix(24)) }
+    }
+
+    /// "World" is in world.json.
+    nonisolated static func file(_ name: String) -> String { name == "Technology" ? "tech" : name.lowercased().replacingOccurrences(of: " ", with: "_") }
+    nonisolated static func path(_ file: String) -> String { file.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/;?#%"))) ?? "" }
+
+    /// The topic someone means by "texas", which is called "USA | Texas".
+    nonisolated static func topic(_ said: String, _ all: [(name: String, file: String)]) -> (name: String, file: String)? {
+        func plain(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces) }
+        let w = plain(said)
+        guard !w.isEmpty else { return nil }
+        return (all.first { plain($0.name) == w } ?? all.first { plain($0.name.components(separatedBy: "|").last ?? "") == w } ?? all.first { plain($0.name).hasPrefix(w) } ?? (w.count > 2 ? all.first { plain($0.name).contains(w) } : nil))
+    }
+
+    nonisolated static func stories(_ j: JSON, _ file: String, issue: JSON) -> [Story] {
+        let home = "https://news.kagi.com/" + path(file)
+        // /world/2026121711/…: the day, which issue of that day, and the story's number. Only when this topic is from that issue.
+        let made = j["timestamp"].number ?? 0, out = issue["createdAt"].date?.timeIntervalSince1970 ?? 0, name = (issue["dateSlug"].string ?? "").filter(\.isNumber)
+        let base = abs(out - made) < 72_000 && name.count > 8 ? home + "/" + name : nil
+        return j["clusters"].list.compactMap { c in
+            guard let t = c["title"].string, !t.isEmpty else { return nil }
+            let n = c["cluster_number"].int
+            let picture = [c["primary_image"]["url"].string, c["secondary_image"]["url"].string].compactMap { $0 }.first { $0.hasPrefix("https://") }
+            return Story(id: file + "/" + t, title: t, link: base.flatMap { b in n.map { "\(b)\($0)/story" } } ?? home, source: c["category"].string ?? "", points: c["unique_domains"].int ?? c["domains"].list.count,
+                         emoji: c["emoji"].string.flatMap { $0.isEmpty || $0.count > 2 ? nil : $0 }, picture: picture, about: lead(c["short_summary"].string ?? ""))
+        }
+    }
+
+    /// The first paragraph, without its footnotes: "said [bbc.co.uk#1][dw.com#2]."
+    nonisolated static func lead(_ s: String) -> String {
+        let p = s.components(separatedBy: "\n").first { !$0.isEmpty } ?? ""
+        return p.replacingOccurrences(of: #"\s*\[[^\[\]]*#\d+\]"#, with: "", options: .regularExpression)
     }
 }
 

@@ -10,7 +10,7 @@ struct OptionsForm: View {
         if let spec = item.spec {
             let options = Options(item.options, spec.options + TileLook.options(spec))
             VStack(alignment: .leading, spacing: 14) {
-                ForEach(spec.options.filter { visible($0, options) }) { field($0, options) }
+                ForEach(spec.options.filter { $0.asked(options, among: spec.options) }) { field($0, options) }
                 ForEach(spec.services(options).filter { !accounts.isReady($0) }) { s in
                     HStack {
                         Text("\(s.title) isn't connected yet.").font(.callout).foregroundStyle(.secondary)
@@ -20,12 +20,10 @@ struct OptionsForm: View {
                 }
                 let looks = TileLook.options(spec)
                 if !spec.options.isEmpty { Divider() }
-                ForEach(looks.filter { visible($0, options) }) { field($0, options) }
+                ForEach(looks.filter { $0.asked(options, among: looks) }) { field($0, options) }
             }
         }
     }
-
-    private func visible(_ o: WidgetOption, _ all: Options) -> Bool { o.when.map { $0.values.contains(all[$0.id]) } ?? true }
 
     @ViewBuilder private func field(_ o: WidgetOption, _ all: Options) -> some View {
         let value = Binding(get: { all[o.id] }, set: { editor.set(item.id, o.id, to: $0) })

@@ -34,9 +34,11 @@ extension Catalog {
                    options: [.text("symbols", "Symbols", "AAPL, MSFT", usual: "AAPL, MSFT, NVDA", note: "Up to eight, separated by commas.")], services: { _ in [.twelvedata] },
                    sources: { [$0.feeds.get(SharesFeed.self, $0.options.list("symbols").prefix(8).joined(separator: ","))] }) { SharesTile(feed: $0.feeds.get(SharesFeed.self, $0.options.list("symbols").prefix(8).joined(separator: ","))) },
         // News and web
-        WidgetSpec("news", "News", "newspaper.fill", .news, "Headlines from a newspaper, or any RSS feed", size: (4, 4), least: (3, 2), most: (8, 10), scales: false, keywords: "rss bbc guardian new york times verge atom blog reddit",
-                   options: [.choice("from", "From", NewsFeed.known), .text("url", "Address", "https://example.com/feed.xml").only("from", "own")],
-                   sources: { [$0.feeds.get(NewsFeed.self, $0.options["from"] == "own" ? $0.options["url"] : $0.options["from"])] }) { NewsTile(feed: $0.feeds.get(NewsFeed.self, $0.options["from"] == "own" ? $0.options["url"] : $0.options["from"])) },
+        WidgetSpec("news", "News", "newspaper.fill", .news, "Headlines from a newspaper, Kagi News, or any RSS feed", size: (4, 4), least: (3, 2), most: (8, 10), scales: false, keywords: "rss bbc guardian new york times verge atom blog reddit kagi kite digest",
+                   options: [.choice("from", "From", NewsFeed.known), .text("url", "Address", "https://example.com/feed.xml").only("from", "own"),
+                             .choice("topic", "Topic", NewsFeed.kagiTopics).only("from", "kagi"),
+                             .text("topics", "Topics", "Portugal, Linux, Texas", note: "Up to four, separated by commas. There are about 200: countries, cities, sports and more.").only("topic", "more")],
+                   sources: { [$0.feeds.get(NewsFeed.self, NewsFeed.key($0.options))] }) { NewsTile(feed: $0.feeds.get(NewsFeed.self, NewsFeed.key($0.options))) },
         WidgetSpec("hackernews", "Hacker News", "flame.fill", .news, "What programmers talk about today", size: (4, 4), least: (3, 2), most: (8, 10), scales: false, keywords: "hn ycombinator tech",
                    options: [.choice("what", "Show", [("front_page", "Front page"), ("show_hn", "Show HN"), ("ask_hn", "Ask HN")])],
                    sources: { [$0.feeds.get(HackerNewsFeed.self, $0.options["what"])] }) { HackerTile(feed: $0.feeds.get(HackerNewsFeed.self, $0.options["what"])) },
@@ -496,6 +498,7 @@ struct StoryRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10 * u) {
             if let number { Text("\(number)").font(.numeral(22 * u)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(color).frame(width: 36 * u, alignment: .trailing) }
+            if let e = story.emoji { Text(e).font(.system(size: 17 * u)).frame(width: 26 * u).offset(y: 2 * u) }
             VStack(alignment: .leading, spacing: 2 * u) {
                 Text(story.title).font(.system(size: 14 * u, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 if !side.isEmpty { Text(side).font(.system(size: 12 * u)).foregroundStyle(.quiet).lineLimit(1) }
@@ -516,13 +519,123 @@ private struct NewsTile: View {
     @Environment(\.unit) private var u
     var body: some View {
         Fed(feed: feed) { f in
-            VStack(alignment: .leading, spacing: 10 * u) {
-                Text(f.title.isEmpty ? "News" : f.title).font(.system(size: 22 * u, weight: .bold, design: .serif)).lineLimit(1)
-                Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
-                Rows(items: f.stories, height: 58, gap: 0) { s in StoryRow(story: s, side: s.date.map { Dates.ago($0) == "now" ? "Just now" : Dates.ago($0) + " ago" } ?? "") }
-            }
+            if f.topics != nil { Digest(feed: f) } else { paper(f) }
         }
         .card()
+    }
+
+    private func paper(_ f: NewsFeed) -> some View {
+        VStack(alignment: .leading, spacing: 10 * u) {
+            Text(f.title.isEmpty ? "News" : f.title).font(.system(size: 22 * u, weight: .bold, design: .serif)).lineLimit(1)
+            Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+            Rows(items: f.stories, height: 58, gap: 0) { s in StoryRow(story: s, side: s.date.map { Dates.ago($0) == "now" ? "Just now" : Dates.ago($0) + " ago" } ?? "") }
+        }
+    }
+}
+
+/// Kagi News: one story with its picture, the next ones under it or beside it. Every little while they move up by one.
+private struct Digest: View {
+    @ObservedObject var feed: NewsFeed
+    @State private var at = 0
+    @State private var over = false
+    @Environment(\.unit) private var u
+    @Environment(\.sample) private var sample
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10 * u) {
+            HStack(alignment: .firstTextBaseline, spacing: 10 * u) {
+                Text(feed.title).font(.system(size: 22 * u, weight: .bold, design: .serif)).lineLimit(1).fixedSize()
+                    .contentShape(Rectangle()).onTapGesture { open(feed.page) }.help("Open Kagi News")
+                Spacer(minLength: 0)
+                Text(feed.about).font(.system(size: 13 * u)).foregroundStyle(.quiet).lineLimit(1)
+            }
+            GeometryReader { g in
+                let w = g.size.width, h = g.size.height, beside = w > 1.6 * h && w > 500 * u && h > 120 * u
+                if beside {
+                    HStack(spacing: 18 * u) {
+                        lead(w * 0.46, h)
+                        rows(Int((h + 4 * u) / (58 * u)), from: 1, in: h)
+                    }
+                } else if h > 215 * u {
+                    let n = max(1, Int((h - 10 * u - max(150 * u, min(w * 0.5, h * 0.5))) / (58 * u)))
+                    VStack(spacing: 10 * u) {
+                        lead(w, h - 10 * u - CGFloat(n) * 58 * u)
+                        rows(n, from: 1, in: CGFloat(n) * 58 * u)
+                    }
+                } else { rows(max(1, Int(h / (58 * u))), from: 0, in: h) }
+            }
+            .clipped()
+        }
+        .onHover { over = $0 }
+        .task(id: feed.stories.first?.id) {
+            guard !sample else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(12))
+                // Not while someone's reading, or about to click.
+                if !Task.isCancelled, !over, feed.stories.count > 1 { withAnimation(calm ? .easeInOut(duration: 0.6) : .smooth(duration: 0.9)) { at += 1 } }
+            }
+        }
+    }
+
+    /// `n` of the stories after the one on top, starting over at the end.
+    private func some(_ n: Int, from: Int) -> [Story] {
+        let all = feed.stories
+        return all.isEmpty ? [] : (0..<max(0, min(n, all.count - from))).map { all[(at + from + $0) % all.count] }
+    }
+
+    private func rows(_ n: Int, from: Int, in h: CGFloat) -> some View {
+        VStack(spacing: n > 1 ? min(24 * u, max(0, h - CGFloat(n) * 58 * u) / CGFloat(n - 1)) : 0) {
+            ForEach(some(n, from: from)) { s in
+                StoryRow(story: s, side: side(s)).transition(calm ? .opacity : .asymmetric(insertion: .offset(y: 58 * u).combined(with: .opacity), removal: .offset(y: -58 * u).combined(with: .opacity)))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func lead(_ w: CGFloat, _ h: CGFloat) -> some View {
+        ZStack {
+            ForEach(some(1, from: 0)) { s in
+                Lead(story: s, side: side(s), size: CGSize(width: w, height: h)).transition(.opacity)
+                    .onTapGesture { open(s.link) }
+            }
+        }
+        .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))
+    }
+
+    private func side(_ s: Story) -> String { [s.source, s.points.map { $0 == 1 ? "1 source" : "\($0) sources" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ") }
+    private func open(_ url: String?) { if let url, url.hasPrefix("http"), !sample, !Demo.isOn { Apps.open(url: url) } }
+}
+
+/// The picture fills the box, and the headline stands on its dark end.
+private struct Lead: View {
+    let story: Story
+    let side: String
+    let size: CGSize
+    @State private var hover = false
+    @Environment(\.unit) private var u
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Looping(loop: "drift", speed: 0.8) {
+                WebPicture(url: story.picture, most: 1000) {
+                    let c = hue(story.title)
+                    LinearGradient(colors: [c.mix(0.2), c.mix(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay(alignment: .topTrailing) { Text(story.emoji ?? "").font(.system(size: min(size.height * 0.42, 90 * u))).padding(size.height * 0.08) }
+                }
+                // From the top: that's where the faces are.
+                .frame(width: size.width, height: size.height, alignment: .top).clipped()
+            }
+            LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0.15), .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4 * u) {
+                Text(story.title).font(.system(size: 18 * u, weight: .semibold)).lineLimit(3).minimumScaleFactor(0.8)
+                if !side.isEmpty { Text(side).font(.system(size: 12 * u)).opacity(0.75).lineLimit(1) }
+            }
+            .shadow(color: .black.opacity(0.5), radius: 4 * u).padding(14 * u)
+        }
+        .frame(width: size.width, height: size.height).brightness(hover ? 0.06 : 0)
+        .contentShape(Rectangle()).onHover { h in withAnimation(.easeOut(duration: 0.2)) { hover = h } }
+        .help(story.about).accessibilityElement(children: .combine).accessibilityAddTraits(.isLink)
     }
 }
 

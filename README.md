@@ -48,7 +48,7 @@ Settings → Layout does the same in a small copy of your screen. Settings → G
 | Your Mac | Screen time, battery, processor, memory, network, disk, busiest apps, device batteries, uptime, volume, apps, shortcuts, recent files, calculator, home |
 | Code and work | GitHub, a repository, [Claude limits](#claude-limits), coding time, npm downloads, is it down?, builds, Vercel, Sentry, website visitors, Docker containers, Slack mentions, tracked time |
 | Money | [Portfolio](#portfolio), candles, market map, fear and greed, crypto, currency, shares |
-| News | News, Hacker News, on this day |
+| News | News (newspapers, Kagi News on about 200 topics, or any RSS feed), Hacker News, on this day |
 | Social and video | YouTube, Twitch, Bluesky, Mastodon, Lemmy, Discord, Stack Overflow |
 | Books, films and shows | Bookshelf, film diary, continue watching, next episodes, podcasts |
 | Travel | Flight, departures, planes overhead |
@@ -319,7 +319,7 @@ Dock Overlay needs the Accessibility permission. It falls behind while the Dock 
 
 ## Thanks
 
-The public data comes from others who share it: [Open-Meteo](https://open-meteo.com), Wikimedia, USGS, [TVmaze](https://www.tvmaze.com) (CC BY-SA), [Open Library](https://openlibrary.org), [ZenQuotes](https://zenquotes.io), [Transitous](https://transitous.org/sources/) and OpenStreetMap contributors for departures, [adsb.lol](https://adsb.lol) and [adsbdb](https://www.adsbdb.com) for flights, [CoinGecko](https://www.coingecko.com), [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) and Coinbase for crypto. Widgets Window isn't affiliated with any of the services it shows.
+The public data comes from others who share it: [Open-Meteo](https://open-meteo.com), Wikimedia, USGS, [TVmaze](https://www.tvmaze.com) (CC BY-SA), [Open Library](https://openlibrary.org), [ZenQuotes](https://zenquotes.io), [Transitous](https://transitous.org/sources/) and OpenStreetMap contributors for departures, [adsb.lol](https://adsb.lol) and [adsbdb](https://www.adsbdb.com) for flights, [CoinGecko](https://www.coingecko.com), [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) and Coinbase for crypto, and [Kagi News](https://news.kagi.com) ([CC BY-NC](https://creativecommons.org/licenses/by-nc/4.0/), not for business). Widgets Window isn't affiliated with any of the services it shows.
 
 ## Contributing
 

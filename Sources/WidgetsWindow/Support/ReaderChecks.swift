@@ -36,6 +36,20 @@ enum ReaderChecks {
         ok("markdown", NotesFeed.preview("---\ntags: x\n---\n# Head\nSee [[Page|the page]] and [a link](http://x) **now**") == "Head See the page and a link now")
         ok("markdown to-dos", NotesFeed.todos("- [ ] One\n- [x] Two\n  * [ ] **Three**\n- [ ] ").map(\.text) == ["One", "Three"])
 
+        // Kagi News
+        let kg = json(#"{"timestamp":1797503324,"clusters":[{"cluster_number":1,"title":"Shell & peace","emoji":"🕊️","category":"Peace","unique_domains":52,"short_summary":"It fell [bbc.co.uk#1][a.com#2]. They said so [b.com#1].\n\nMore.","primary_image":{"url":"https://p/i.jpg"}},{"title":"No number","emoji":"","primary_image":null},{"cluster_number":3}]}"#)
+        let issue = json(#"{"createdAt":"2026-12-17T12:00:11.178Z","dateSlug":"2026-12-17.1"}"#), ks = NewsFeed.stories(kg, "usa_|_texas", issue: issue)
+        ok("kagi news", ks.count == 2 && ks[0].title == "Shell & peace" && ks[0].emoji == "🕊️" && ks[0].points == 52 && ks[0].picture == "https://p/i.jpg" && ks[0].about == "It fell. They said so.")
+        ok("kagi news links", ks[0].link == "https://news.kagi.com/usa_%7C_texas/2026121711/story" && ks[1].link == "https://news.kagi.com/usa_%7C_texas" && ks[1].picture == nil && ks[1].emoji == nil)
+        ok("kagi news links when it's another day's", NewsFeed.stories(kg, "world", issue: json(#"{"createdAt":"2026-12-18T12:00:11Z","dateSlug":"2026-12-18.1"}"#))[0].link == "https://news.kagi.com/world" && NewsFeed.stories(kg, "world", issue: JSON(nil))[0].link == "https://news.kagi.com/world" && NewsFeed.stories(JSON(nil), "x", issue: issue).isEmpty)
+        let kt = [(name: "World", file: "world"), (name: "South Africa", file: "south_africa"), (name: "Africa", file: "africa"), (name: "USA | Texas", file: "usa_|_texas"), (name: "Linux & OSS", file: "linux_oss")]
+        ok("kagi news topics", ["texas", "AFRICA", "linux", " world", "oss", "nowhere", ""].map { NewsFeed.topic($0, kt)?.file } == ["usa_|_texas", "africa", "linux_oss", "world", "linux_oss", nil, nil])
+        let no = Catalog.spec("news")!.options
+        func nk(_ o: [String: String]) -> String { NewsFeed.key(Options(o, no)) }
+        ok("news keys", nk([:]) == NewsFeed.known[0].value && nk(["from": "own", "url": "a.b/c"]) == "a.b/c" && nk(["from": "kagi"]) == "kagi|World" && nk(["from": "kagi", "topic": "more", "topics": "a, b,c,d,e"]) == "kagi|a,b,c,d")
+        func asked(_ o: [String: String]) -> [String] { no.filter { $0.asked(Options(o, no), among: no) }.map(\.id) }
+        ok("topics are only asked for kagi news", asked(["topic": "more"]) == ["from"] && asked(["from": "kagi"]) == ["from", "topic"] && asked(["from": "kagi", "topic": "more"]) == ["from", "topic", "topics"])
+
         // Desk
         ok("sums", Sums.work("12,5 × 3") == 37.5 && Sums.work("(2+3)÷4") == 1.25 && Sums.work("2+") == nil && Sums.write(0.1 + 0.2) == "0.3" && Sums.work("1÷0") == nil)
         ok("water starts again each day", WaterTile.glasses("2026-12-16 4", today: "2026-12-16") == 4 && WaterTile.glasses("2026-12-15 4", today: "2026-12-16") == 0)

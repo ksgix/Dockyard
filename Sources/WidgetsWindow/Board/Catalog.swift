@@ -38,6 +38,12 @@ struct WidgetOption: Identifiable {
         WidgetOption(id: id, title: title, form: .text(prompt: prompt), usual: usual, note: note)
     }
     func only(_ id: String, _ values: String...) -> WidgetOption { var o = self; o.when = (id, values); return o }
+
+    /// Whether it matters, with what's chosen in the one it depends on, and in the one that depends on.
+    func asked(_ chosen: Options, among all: [WidgetOption]) -> Bool {
+        guard let w = when else { return true }
+        return w.values.contains(chosen[w.id]) && (all.first { $0.id == w.id && $0.id != id }?.asked(chosen, among: all) ?? true)
+    }
 }
 
 /// A widget's choices, with the usual value for everything that wasn't changed.

@@ -203,9 +203,9 @@ enum Pictures {
     /// Your own servers at home, which seldom have a certificate.
     static var home: Set<String> = []
     static func have(_ url: String) -> NSImage? { cache.object(forKey: url as NSString) }
-    static func get(_ url: String) async -> NSImage? {
+    static func get(_ url: String, most: Int = 1600) async -> NSImage? {
         if let i = have(url) { return i }
-        guard url.hasPrefix("https://") || home.contains(where: { url.hasPrefix($0) }), let i = await Web.image(url) else { return nil }
+        guard url.hasPrefix("https://") || home.contains(where: { url.hasPrefix($0) }), let i = await Web.image(url, most: most) else { return nil }
         cache.setObject(i, forKey: url as NSString, cost: Int(i.size.width * i.size.height) * 4)
         return i
     }
@@ -217,6 +217,8 @@ struct WebPicture<Empty: View>: View {
     var fill = true
     /// For drawings in black on white: white ink without the paper.
     var ink = false
+    /// As many pixels as it needs.
+    var most = 1600
     @ViewBuilder let empty: Empty
     @State private var image: NSImage?
 
@@ -226,7 +228,7 @@ struct WebPicture<Empty: View>: View {
         }
         .task(id: url) {
             guard let url, !url.isEmpty else { image = nil; return }
-            var i = await Pictures.get(url)
+            var i = await Pictures.get(url, most: most)
             if ink { i = i.flatMap(Self.whiteInk) }
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { image = i } }
         }
