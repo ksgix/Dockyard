@@ -317,7 +317,8 @@ struct WaterTile: View {
     var body: some View {
         let n = saved.isEmpty && (sample || Demo.isOn) ? 5 : Self.glasses(saved), done = Double(n) >= goal
         ZStack(alignment: .topLeading) {
-            Liquid(level: min(0.97, Double(n) / goal * 0.94 + 0.02), color: NSColor(done ? Palette.teal : Palette.blue).blended(withFraction: 0.25, of: .black) ?? .blue)
+            // Never quite to the top, so there's always room for the next drop to fall.
+            WaterTank(level: min(1, Double(n) / goal) * 0.84 + 0.03, color: NSColor(done ? Palette.teal : Palette.blue).blended(withFraction: 0.25, of: .black) ?? .blue, leaks: !sample)
             VStack(alignment: .leading, spacing: 0) {
                 Text(done ? "Enough for today" : "Water").font(.system(size: 14 * u, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)

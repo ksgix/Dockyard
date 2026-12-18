@@ -53,6 +53,12 @@ enum ReaderChecks {
         // Desk
         ok("sums", Sums.work("12,5 × 3") == 37.5 && Sums.work("(2+3)÷4") == 1.25 && Sums.work("2+") == nil && Sums.write(0.1 + 0.2) == "0.3" && Sums.work("1÷0") == nil)
         ok("water starts again each day", WaterTile.glasses("2026-12-16 4", today: "2026-12-16") == 4 && WaterTile.glasses("2026-12-15 4", today: "2026-12-16") == 0)
+        let rings = Rings(hits: [.init(time: 10, x: 120, size: 13)])
+        func high(_ x: CGFloat, _ t: Double) -> CGFloat { rings.at(t, width: 200, most: 17).height(x) }
+        let across = stride(from: CGFloat(0), through: 200, by: 4)
+        ok("water is calm before a drop and long after", across.allSatisfy { high($0, 9.9) == 0 && high($0, 10.01 + Rings.lasts) == 0 && abs(high($0, 9.98 + Rings.lasts)) < 0.1 })
+        ok("a drop makes waves that run outwards", across.contains { abs(high($0, 10.1)) > 4 } && abs(high(30, 10.1)) < 0.5 && across.filter { $0 < 60 }.contains { abs(high($0, 10.8)) > 1.5 })
+        ok("waves stay in the tank", stride(from: 10.0, to: 13.2, by: 0.04).allSatisfy { t in across.allSatisfy { abs(high($0, t)) <= 17 } })
         let tg = TogglFeed(key: "", sample: false)
         tg.read(json("[{\"start\":\"\(iso.string(from: today.addingTimeInterval(1)))\",\"duration\":600,\"project_name\":\"P\"},{\"start\":\"\(iso.string(from: now))\",\"duration\":-1,\"description\":\"Now\",\"project_name\":\"P\"}]"))
         ok("toggl", tg.week.last == 600 && tg.running?.what == "Now" && tg.projects.first?.seconds == 600)
